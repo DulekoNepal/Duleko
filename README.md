@@ -25,6 +25,8 @@ each other afterwards. Built for Kapilvastu first, mobile-first, and designed to
 
 [Features](#features) · [Architecture](#architecture) · [Data model](#data-model) · [API surface](#api-surface) · [Quick start](#quick-start) · [Migrations](#database-and-migrations) · [Android](#android-app) · [Troubleshooting](#troubleshooting)
 
+**Full project documentation:** [docs/project](docs/project/README.md): every feature, table, API, migration, setting and runbook
+
 </div>
 
 ---
