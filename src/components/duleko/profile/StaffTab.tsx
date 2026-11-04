@@ -9,6 +9,7 @@ import {
   Flag,
   Handshake,
   IdCard,
+  KeyRound,
   Pin,
   ShieldCheck,
   TrendingUp,
@@ -23,6 +24,7 @@ import { useI18n, type StringKey } from "@/lib/i18n";
 import {
   countKycQueue,
   countNewInvestorInterests,
+  countPinResetsWaiting,
   getActivityStats,
   getFeeOverview,
   listOpenReports,
@@ -60,6 +62,7 @@ export function StaffTab() {
   const stats = useQuery({ queryKey: ["activity-stats"], queryFn: getActivityStats, enabled: isStaff });
   const fees = useQuery({ queryKey: ["fee-overview"], queryFn: getFeeOverview, enabled: isStaff });
   const investors = useQuery({ queryKey: ["investor-interests-new"], queryFn: countNewInvestorInterests, enabled: isStaff });
+  const pinResets = useQuery({ queryKey: ["pin-resets-waiting"], queryFn: countPinResetsWaiting, enabled: isStaff });
 
   if (!profile?.staff_role) return null;
 
@@ -265,21 +268,32 @@ export function StaffTab() {
           title={t("investorsTitle")}
           hint={t("staffToolInvestorsHint")}
           to="/staff/investors"
-          trailing={
-            investors.data ? (
-              <span className="flex items-center gap-1">
-                <span className="rounded-full bg-amber-100 px-1.5 text-[11px] font-semibold tabular-nums leading-[18px] text-amber-800">
-                  {formatNumber(investors.data, lang)}
-                </span>
-                <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-300" aria-hidden />
-              </span>
-            ) : undefined
-          }
+          trailing={investors.data ? <CountChevron count={investors.data} /> : undefined}
+        />
+        <ListRow
+          icon={KeyRound}
+          title={t("pinResetsTitle")}
+          hint={t("staffToolPinResetsHint")}
+          to="/staff/pins"
+          trailing={pinResets.data ? <CountChevron count={pinResets.data} /> : undefined}
         />
         <ListRow icon={Wallet} title={t("staffFeesShortcut")} hint={t("staffFeesShortcutHint")} to="/staff/fees" />
         <ListRow icon={Activity} title={t("activityShortcut")} hint={t("staffToolActivityHint")} to="/staff/activity" />
         <ListRow icon={Pin} title={t("noticeBoard")} hint={t("staffToolNoticesHint")} to="/notices" />
       </ListGroup>
     </div>
+  );
+}
+
+/** How many wait, in an amber pill, where a tool row's chevron would be. */
+function CountChevron({ count }: { count: number }) {
+  const { lang } = useI18n();
+  return (
+    <span className="flex items-center gap-1">
+      <span className="rounded-full bg-amber-100 px-1.5 text-[11px] font-semibold tabular-nums leading-[18px] text-amber-800">
+        {formatNumber(count, lang)}
+      </span>
+      <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-300" aria-hidden />
+    </span>
   );
 }

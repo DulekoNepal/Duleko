@@ -219,6 +219,7 @@ Every route is in `src/router.tsx`. All but Home and the landing page are lazy-l
 | `/staff/deals` | `CallDealsScreen` |
 | `/staff/fees` | `StaffFeesScreen` |
 | `/staff/investors` | `InvestorsScreen` |
+| `/staff/pins` | `PinResetsScreen` |
 | `/moderation` | `ModerationScreen` |
 
 ### Website (`src/routes/site/`)
@@ -243,7 +244,7 @@ Every route is in `src/router.tsx`. All but Home and the landing page are lazy-l
 | `queries.ts` | 2,735 | **Every Supabase table read/write and RPC call** in the app |
 | `supabase.ts` | 147 | The one Supabase client; error-code to message mapping; "is configured" check |
 | `types.ts` | 640 | Domain types (profiles, jobs, fees, staff tiers…) |
-| `account-auth.ts` | 127 | Calls the `account-auth` function: email codes, PIN sign-up/in/check/set |
+| `account-auth.ts` | 272 | Calls the `account-auth` function: email codes, PIN sign-up/in/check/set, forgotten-PIN resets |
 | `phone-auth.ts` | 75 | Mobile number + PIN helpers, old 6-digit PIN format |
 | `google-sign-in.ts` | 147 | Google sign-in on the web and through a Custom Tab on Android |
 | `saved-login.ts` | 66 | "Remember my login on this phone" |

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Eye, Gift, Info, KeyRound, Smartphone, Languages, LogOut, Mail, MapPin, MessageSquare, Store, Trash2, Users } from "lucide-react";
+import { ArrowLeft, Eye, Gift, Info, KeyRound, Smartphone, Languages, LogOut, Mail, MapPin, MessageSquare, ShieldAlert, Store, Trash2, Users } from "lucide-react";
 import { AppearancePicker } from "@/components/duleko/AppearancePicker";
 import { InviteFriendsDialog } from "@/components/duleko/profile/InviteFriendsDialog";
 import { CalendarPicker } from "@/components/duleko/CalendarPicker";
@@ -12,17 +12,30 @@ import { CONTACT_EMAIL } from "@/components/duleko/site/actions";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/field";
+import { OtpInput } from "@/components/ui/otp-input";
 import { Segmented } from "@/components/ui/segmented";
 import { Switch } from "@/components/ui/switch";
 import { useMyLocation } from "@/hooks/use-my-location";
 import { useSession } from "@/hooks/use-session";
 import { useToast } from "@/hooks/use-toast";
 import { useI18n } from "@/lib/i18n";
-import { AccountAuthError, checkMyPin, getMyPin, setMyPin, type MyPin } from "@/lib/account-auth";
+import {
+  AccountAuthError,
+  checkMyPin,
+  finishPinReset,
+  getMyPin,
+  sendPinResetCode,
+  setMyPin,
+  verifyPinResetCode,
+  type MyPin,
+  type ResetTicket,
+} from "@/lib/account-auth";
 import { OLD_PIN_LENGTH, PIN_LENGTH, authPhone, isNepaliMobile, isWeakPin, pinToPassword, signInMobile } from "@/lib/phone-auth";
 import {
+  cancelMyPinReset,
   deleteMyAccount,
   getNotificationPrefs,
+  listMyPinResets,
   saveNotificationPrefs,
   updateProfile,
   verifyPassword,
@@ -51,6 +64,7 @@ export function SettingsTab({ onOpenAbout }: { onOpenAbout: () => void }) {
   const [changePinOpen, setChangePinOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [addPinOpen, setAddPinOpen] = useState(false);
+  const [forgotPinOpen, setForgotPinOpen] = useState(false);
   // The number + PIN this account signs in with, if any (migration 8100).
   const myPin = useMyPin();
 
@@ -80,6 +94,7 @@ export function SettingsTab({ onOpenAbout }: { onOpenAbout: () => void }) {
 
   return (
     <>
+      <PinResetWarning />
       <div className="grid grid-cols-1 gap-5 @3xl:grid-cols-2 @3xl:items-start">
         <div className="min-w-0 space-y-5">
           <ListGroup title={t("settingsPreferences")}>
@@ -178,7 +193,27 @@ export function SettingsTab({ onOpenAbout }: { onOpenAbout: () => void }) {
       <InviteFriendsDialog open={inviteOpen} onClose={() => setInviteOpen(false)} />
       <DeleteAccountDialog open={deleteOpen} onClose={() => setDeleteOpen(false)} />
       {myPin.data && (
-        <ChangePinDialog pin={myPin.data} open={changePinOpen} onClose={() => setChangePinOpen(false)} />
+        <ChangePinDialog
+          pin={myPin.data}
+          open={changePinOpen}
+          onClose={() => setChangePinOpen(false)}
+          onForgot={
+            user?.email
+              ? () => {
+                  setChangePinOpen(false);
+                  setForgotPinOpen(true);
+                }
+              : undefined
+          }
+        />
+      )}
+      {myPin.data && user?.email && (
+        <ForgotCurrentPinDialog
+          phone={myPin.data.phone}
+          email={user.email}
+          open={forgotPinOpen}
+          onClose={() => setForgotPinOpen(false)}
+        />
       )}
       <AddPinDialog open={addPinOpen} onClose={() => setAddPinOpen(false)} />
     </>
@@ -191,11 +226,73 @@ function useMyPin() {
 }
 
 /**
+ * Someone asked the team to reset this account's PIN (8800): say so at
+ * the top of Settings - where the alert leads - with a way to stop it.
+ */
+function PinResetWarning() {
+  const { t, lang } = useI18n();
+  const { user } = useSession();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const open = useQuery({ queryKey: ["my-pin-resets", user?.id], queryFn: listMyPinResets, enabled: Boolean(user) });
+  const cancel = useMutation({
+    mutationFn: cancelMyPinReset,
+    onSuccess: () => toast(t("pinResetAlertCancelled")),
+    onError: (error) => toast(errorMessage(error), "error"),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["my-pin-resets"] }),
+  });
+
+  if (!open.data?.length) return null;
+  return (
+    <div className="mb-5 space-y-2">
+      {open.data.map((r) => (
+        <div
+          key={r.id}
+          role="alert"
+          className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50/80 p-3.5 sm:flex-row sm:items-center sm:rounded-2xl"
+        >
+          <ShieldAlert className="hidden h-5 w-5 shrink-0 text-amber-600 sm:block" aria-hidden />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold text-slate-900">
+              {r.status === "approved"
+                ? t("pinResetAlertApproved")
+                : t("pinResetAlertPending", { when: relativeTime(r.created_at, lang) })}
+            </p>
+            <p className="mt-0.5 text-xs text-slate-600">{t("pinResetAlertHint")}</p>
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            className="shrink-0 border-amber-300 bg-surface"
+            loading={cancel.isPending && cancel.variables === r.id}
+            onClick={() => cancel.mutate(r.id)}
+          >
+            {t("pinResetAlertCancel")}
+          </Button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
  * Settings > Change PIN, for an account that signs in with a mobile number.
  * The current PIN first (4 digits, or an older 6), then the new 4-digit
- * one twice - the same rules as when the account was made.
+ * one twice - the same rules as when the account was made. Forgot the
+ * current one: a code to the account's email (onForgot), or - with no
+ * email - the sign-in screen's Forgot PIN?.
  */
-function ChangePinDialog({ pin, open, onClose }: { pin: MyPin; open: boolean; onClose: () => void }) {
+function ChangePinDialog({
+  pin,
+  open,
+  onClose,
+  onForgot,
+}: {
+  pin: MyPin;
+  open: boolean;
+  onClose: () => void;
+  onForgot?: () => void;
+}) {
   const { t } = useI18n();
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -266,6 +363,22 @@ function ChangePinDialog({ pin, open, onClose }: { pin: MyPin; open: boolean; on
         onToggleMasked={() => setMasked((v) => !v)}
         error={errors.current}
         disabled={save.isPending}
+        action={
+          onForgot ? (
+            <button
+              type="button"
+              onClick={() => {
+                close();
+                onForgot();
+              }}
+              className="mt-2 block text-sm font-medium text-brand-700 hover:text-brand-800"
+            >
+              {t("pinForgotCurrent")}
+            </button>
+          ) : (
+            <p className="mt-2 text-xs leading-snug text-slate-500">{t("pinForgotCurrentPhoneOnly")}</p>
+          )
+        }
       />
       <PinField
         label={t("newPin")}
@@ -285,6 +398,143 @@ function ChangePinDialog({ pin, open, onClose }: { pin: MyPin; open: boolean; on
         disabled={save.isPending}
         className="mb-0"
       />
+    </Dialog>
+  );
+}
+
+/**
+ * Settings > Change PIN > Forgot current PIN?, for an account with an
+ * email: a 4-digit code goes there, then the new PIN (8800).
+ */
+function ForgotCurrentPinDialog({
+  phone,
+  email,
+  open,
+  onClose,
+}: {
+  phone: string;
+  email: string;
+  open: boolean;
+  onClose: () => void;
+}) {
+  const { t, lang } = useI18n();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [step, setStep] = useState<"send" | "code" | "pin">("send");
+  const [code, setCode] = useState("");
+  const [ticket, setTicket] = useState<ResetTicket | null>(null);
+  const [pin, setPin] = useState("");
+  const [masked, setMasked] = useState(false);
+  const [error, setError] = useState<string | undefined>();
+
+  const send = useMutation({
+    mutationFn: () => sendPinResetCode(phone, lang),
+    onSuccess: () => {
+      setError(undefined);
+      setStep("code");
+    },
+    onError: (err) => setError(errorMessage(err)),
+  });
+  const verify = useMutation({
+    mutationFn: (typed: string) => verifyPinResetCode(phone, typed),
+    onSuccess: (next) => {
+      setError(undefined);
+      setTicket(next);
+      setStep("pin");
+    },
+    onError: (err) => {
+      setCode("");
+      setError(errorMessage(err));
+    },
+  });
+  const save = useMutation({
+    mutationFn: () => finishPinReset(ticket!, pin),
+    onSuccess: () => {
+      close();
+      toast(t("pinChanged"));
+      queryClient.invalidateQueries({ queryKey: ["my-pin"] });
+    },
+    onError: (err) => setError(errorMessage(err)),
+  });
+
+  function close() {
+    setStep("send");
+    setCode("");
+    setTicket(null);
+    setPin("");
+    setMasked(false);
+    setError(undefined);
+    onClose();
+  }
+
+  function saveNew() {
+    const found = pin.length !== PIN_LENGTH ? t("authPinIncomplete") : isWeakPin(pin) ? t("authPinWeak") : undefined;
+    setError(found);
+    if (!found) save.mutate();
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onClose={close}
+      title={t("pinForgotCurrent")}
+      footer={
+        <>
+          <Button variant="outline" onClick={close}>
+            {t("cancel")}
+          </Button>
+          {step === "send" && (
+            <Button loading={send.isPending} onClick={() => send.mutate()}>
+              <Mail className="h-4 w-4" aria-hidden />
+              {t("sendResetCode")}
+            </Button>
+          )}
+          {step === "code" && (
+            <Button loading={verify.isPending} disabled={code.length !== 4} onClick={() => verify.mutate(code)}>
+              {t("verify")}
+            </Button>
+          )}
+          {step === "pin" && (
+            <Button loading={save.isPending} onClick={saveNew}>
+              <KeyRound className="h-4 w-4" aria-hidden />
+              {t("save")}
+            </Button>
+          )}
+        </>
+      }
+    >
+      {error && <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+      {step === "send" && <p className="break-words text-sm text-slate-600">{t("pinResetEmailBlurb", { email })}</p>}
+      {step === "code" && (
+        <>
+          <p className="mb-4 break-words text-sm text-slate-600">{t("pinResetCodeBlurb", { email })}</p>
+          <OtpInput
+            value={code}
+            onChange={(next) => {
+              setCode(next);
+              if (next.length === 4) verify.mutate(next);
+            }}
+            length={4}
+            disabled={verify.isPending}
+            autoFocus
+            label={t("authStepCode")}
+            className="grid grid-cols-4 gap-3 [&>input]:h-14 [&>input]:w-full [&>input]:text-xl"
+          />
+        </>
+      )}
+      {step === "pin" && (
+        <PinField
+          label={t("newPin")}
+          hint={t("authPinCreateHint")}
+          value={pin}
+          onChange={setPin}
+          masked={masked}
+          onToggleMasked={() => setMasked((v) => !v)}
+          disabled={save.isPending}
+          autoFocus
+          className="mb-0"
+        />
+      )}
     </Dialog>
   );
 }

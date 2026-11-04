@@ -75,6 +75,17 @@ export async function openNotification(
     return;
   }
 
+  // A forgotten PIN (8800): the owner's warning opens Settings, where it
+  // can be cancelled; staff open the requests to check.
+  if (n.kind === "pin_reset") {
+    void navigate({ to: "/profile", search: { tab: "settings" } });
+    return;
+  }
+  if (n.kind === "pin_reset_review") {
+    void navigate({ to: "/staff/pins" });
+    return;
+  }
+
   // Duleko's fees: the verdict on your payment, or (staff) one to check.
   // A free job from a referral: where free jobs are counted.
   if (n.kind === "referral") {

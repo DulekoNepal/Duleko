@@ -261,7 +261,11 @@ export interface AppNotification {
     /** To staff: a worker said no to a deal someone reported - settle it (8400). */
     | "deal_dispute"
     /** To staff: someone sent the website's investor form (8500). */
-    | "investor_interest";
+    | "investor_interest"
+    /** To the owner: someone asked to reset your PIN, it was approved, or it was changed (8800). */
+    | "pin_reset"
+    /** To staff: a forgotten-PIN request to check (8800). */
+    | "pin_reset_review";
   title_en: string;
   title_ne: string;
   body_en: string | null;

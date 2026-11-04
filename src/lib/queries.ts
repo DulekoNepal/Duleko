@@ -1071,6 +1071,107 @@ export async function markInvestorInterestReplied(id: string, replied: boolean):
   if (error) throw error;
 }
 
+// ---- Forgotten PINs (8800) ---------------------------------------------------
+
+export type PinResetView = "waiting" | "all";
+export type PinResetRejectReason = "details_wrong" | "id_mismatch" | "id_missing" | "suspicious" | "other";
+
+export const PIN_RESETS_PAGE = 20;
+
+/** One reset on the staff screen: what was asked, next to what the account holds. */
+export interface PinResetRow {
+  id: string;
+  via: "email" | "staff";
+  status: "pending" | "approved" | "rejected" | "cancelled" | "used";
+  phone: string;
+  full_name: string | null;
+  area: string | null;
+  skill: string | null;
+  coworker: string | null;
+  id_photo_path: string | null;
+  created_at: string;
+  decided_at: string | null;
+  decided_by_name: string | null;
+  reject_reason: PinResetRejectReason | null;
+  ready_at: string | null;
+  expires_at: string | null;
+  used_at: string | null;
+  cancelled_at: string | null;
+  profile_id: string | null;
+  profile_name: string | null;
+  avatar_url: string | null;
+  member_no: string | null;
+  district: string | null;
+  municipality: string | null;
+  joined_at: string | null;
+  skills: string | null;
+  id_checked: boolean;
+  kyc_paths: string[];
+  jobs_count: number;
+  last_seen_at: string | null;
+  wrong_pins: number;
+  requests_30d: number;
+  busy: boolean;
+}
+
+/** Staff: one page of PIN resets - the ones to check, or all - and how many in all. */
+export async function listStaffPinResets(
+  view: PinResetView,
+  page: number,
+): Promise<{ rows: PinResetRow[]; total: number }> {
+  const { data, error } = await supabase.rpc("staff_pin_resets", {
+    p_view: view,
+    p_limit: PIN_RESETS_PAGE,
+    p_offset: page * PIN_RESETS_PAGE,
+  });
+  if (error) throw error;
+  const raw = (data ?? []) as (PinResetRow & { total: number })[];
+  const rows = raw.map(({ total: _, ...r }) => ({
+    ...r,
+    kyc_paths: r.kyc_paths ?? [],
+    jobs_count: Number(r.jobs_count),
+    requests_30d: Number(r.requests_30d),
+  }));
+  return { rows, total: Number(raw[0]?.total ?? 0) };
+}
+
+/** Staff: how many PIN resets wait for a decision. */
+export async function countPinResetsWaiting(): Promise<number> {
+  const { data, error } = await supabase.rpc("count_pin_resets_waiting");
+  if (error) throw error;
+  return Number(data ?? 0);
+}
+
+/** Staff: approve (the member may choose a new PIN, after 24 hours if the account is in use) or reject. */
+export async function decidePinReset(id: string, approve: boolean, reason?: PinResetRejectReason): Promise<void> {
+  const { error } = await supabase.rpc("decide_pin_reset", {
+    p_id: id,
+    p_approve: approve,
+    p_reason: approve ? null : (reason ?? "other"),
+  });
+  if (error) throw error;
+}
+
+/** A reset someone asked the team for on your account, still open. */
+export interface MyPinReset {
+  id: string;
+  status: "pending" | "approved";
+  created_at: string;
+  ready_at: string | null;
+}
+
+export async function listMyPinResets(): Promise<MyPinReset[]> {
+  const { data, error } = await supabase.rpc("my_pin_resets");
+  if (error) throw error;
+  return (data ?? []) as MyPinReset[];
+}
+
+/** "Not me": cancels a reset on your own account. */
+export async function cancelMyPinReset(id: string): Promise<void> {
+  const { error } = await supabase.rpc("cancel_pin_reset", { p_id: id });
+  if (error) throw error;
+}
+
 /** A person on the staff activity pages (7500) - no phone number. */
 export interface ActivityPerson {
   id: string;

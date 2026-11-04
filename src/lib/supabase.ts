@@ -89,6 +89,10 @@ const KYC_ERRORS: [string, StringKey][] = [
   ["INVESTOR_BAD_EMAIL", "investErrEmail"],
   ["INVESTOR_BAD_PHONE", "investErrPhone"],
   ["INVESTOR_TOO_MANY", "errInvestorTooMany"],
+  // Forgotten PINs (8800)
+  ["PIN_RESET_GONE", "errPinResetGone"],
+  ["PIN_RESET_DECIDED", "errPinResetDecided"],
+  ["PIN_RESET_OWN", "errPinResetOwn"],
 ];
 
 /** Turns any thrown value into a short message we can show a user. */

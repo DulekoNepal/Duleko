@@ -69,7 +69,8 @@ All three live in `supabase/functions/<name>/index.ts` (Deno). `SUPABASE_URL` an
 
 ### account-auth
 
-Email codes and 4-digit PINs (migration `8100`). Called by `src/lib/account-auth.ts`.
+Email codes and 4-digit PINs (migration `8100`), and forgotten-PIN resets (`8800`). Called by
+`src/lib/account-auth.ts`.
 
 | | |
 |---|---|
@@ -77,7 +78,7 @@ Email codes and 4-digit PINs (migration `8100`). Called by `src/lib/account-auth
 | Secrets | `PIN_PEPPER` (≥ 32 chars; **never change it**), `BREVO_API_KEY`, `NOTIFY_EMAIL_FROM` |
 | Request | `POST { "action": "<name>", ...fields }` |
 | Response | Always **200**: the result, or `{ "error": "<code>", ... }` for the app to word. Only a broken request or a crash is non-200 |
-| Tables | `auth_email_codes`, `account_pins`, plus `auth.users` through the admin API |
+| Tables | `auth_email_codes`, `account_pins`, `pin_reset_requests`, the private `kyc` bucket (ID photos under `pin-reset/`), plus `auth.users` through the admin API |
 
 **Actions**
 
@@ -89,6 +90,12 @@ Email codes and 4-digit PINs (migration `8100`). Called by `src/lib/account-auth
 | `pin_sign_in` | no | `{ phone, pin }` | `{ token_hash }` or `{ phone, password }` | Email accounts get a magic-link token (their password untouched); phone-only accounts get a fresh random password |
 | `pin_check` | yes | `{ pin }` | `{ ok: true }` | Confirms the signed-in person's PIN |
 | `pin_set` | yes | `{ pin, current_pin?, phone? }` | `{ ok: true }` | Sets or changes a PIN; adding a number to an email/Google account passes `phone` |
+| `pin_reset_start` | no | `{ phone }` | `{ route: "email", email_hint }` or `{ route: "staff", needs_id }` | Which way back this number has. `needs_id`: the account passed an ID check |
+| `pin_reset_email_send` | no | `{ phone, lang }` | `{ ok: true }` | Mails a `pin_reset` code to the account's email, same limits as other codes |
+| `pin_reset_email_verify` | no | `{ phone, code }` | `{ request_id, key }` | Right code: a reset usable for 15 minutes |
+| `pin_reset_request` | no | `{ phone, full_name, area, skill, coworker?, id_photo?, lang }` | `{ request_id, key }` | Phone-only accounts ask the team. `id_photo` is a `data:image/...;base64` URL (≤ 3 MB), required when `needs_id`. Replaces the account's last open request; alerts the owner and staff |
+| `pin_reset_status` | no | `{ request_id, key }` | `{ status, ready_at, reject_reason, phone }` | `status`: `pending`, `waiting` (approved, inside the wait), `ready`, `rejected`, `cancelled`, `used`, `expired` |
+| `pin_reset_finish` | no | `{ request_id, key, pin }` | `{ token_hash }` or `{ phone, password }` | Only when `ready`. Uses the key up, saves the PIN, clears any lock, tells the owner, signs in |
 
 **Errors**
 
@@ -105,9 +112,17 @@ Email codes and 4-digit PINs (migration `8100`). Called by `src/lib/account-auth
 | `pin_locked` | Locked after wrong tries | `minutes` |
 | `signed_out` | A signed-in action without a valid token | |
 | `email_failed`, `busy`, `server` | Provider or server trouble | |
+| `no_phone_account` | No account signs in with this number | |
+| `use_email` / `use_team` | Asked the team for an account that has an email / the other way round | |
+| `reset_details`, `reset_photo`, `id_needed` | Form incomplete / photo unreadable or too big / ID-checked account sent no photo | |
+| `reset_too_many` | 3 requests for this number today | |
+| `reset_key` | Unknown request or wrong key | |
+| `reset_not_ready` | Not approved yet, still waiting, or used up | `status` |
 
 **Limits:** 5 tries per code; 10 wrong codes a day per email; 5 sends an hour per email; 60
-sends an hour overall. PIN lock: 5 wrong → 15 min, 10 → 1 h, 15+ → 1 day.
+sends an hour overall. PIN lock: 5 wrong → 15 min, 10 → 1 h, 15+ → 1 day. PIN resets: 3 team
+requests a day per number, 40 in all; an approved request waits 24 h (0 for an empty account)
+and runs out 3 days later; an email-code reset lasts 15 minutes.
 
 ### send-notifications
 
@@ -164,7 +179,7 @@ Generated from the migrations: the latest signature, return shape, who may call 
 migration that defined it, and the exact place in the app that calls it.
 
 <!-- GEN:rpcs -->
-46 functions are called by the app or the Android background job.
+51 functions are called by the app or the Android background job.
 
 #### `activity_item`
 
@@ -263,6 +278,20 @@ returns table ( call_id uuid, called_at timestamptz, person_id uuid, full_name t
 | Called from | `src/lib/queries.ts` → `getCallToAsk` |
 | Notes from the SQL | call_to_ask_about: the one call to ask "did you have a deal?" about - my newest call, if it's still unanswered (or "still discussing" and due again), at least 30 seconds old and at most 14 days. |
 
+#### `cancel_pin_reset`
+
+```sql
+cancel_pin_reset(p_id uuid)
+returns void
+```
+
+| | |
+|---|---|
+| Who can call | signed in |
+| Runs as | owner (security definer); checks the caller itself |
+| Defined in | 8800 (latest `8800`) |
+| Called from | `src/lib/queries.ts` → `cancelMyPinReset` |
+
 #### `choose_job_offer`
 
 ```sql
@@ -306,6 +335,38 @@ returns integer
 | Defined in | 8500 (latest `8500`) |
 | Called from | `src/lib/queries.ts` → `countNewInvestorInterests` |
 | Notes from the SQL | How many wait for a reply - the count on Profile > Staff. |
+
+#### `count_pin_resets_waiting`
+
+```sql
+count_pin_resets_waiting()
+returns integer
+```
+
+| | |
+|---|---|
+| Who can call | signed in |
+| Runs as | owner (security definer); checks the caller itself |
+| Defined in | 8800 (latest `8800`) |
+| Called from | `src/lib/queries.ts` → `countPinResetsWaiting` |
+| Notes from the SQL | How many wait for staff - the count on Profile > Staff. |
+
+#### `decide_pin_reset`
+
+```sql
+decide_pin_reset(p_id uuid,
+    p_approve boolean,
+    p_reason text default null)
+returns void
+```
+
+| | |
+|---|---|
+| Who can call | signed in |
+| Runs as | owner (security definer); checks the caller itself |
+| Defined in | 8800 (latest `8800`) |
+| Called from | `src/lib/queries.ts` → `decidePinReset` |
+| Notes from the SQL | decide_pin_reset: staff approve or reject |
 
 #### `delete_my_account`
 
@@ -497,6 +558,21 @@ returns jsonb
 | Defined in | 8100 (latest `8100`) |
 | Called from | `src/lib/account-auth.ts` → `getMyPin` |
 | Notes from the SQL | The signed-in person's sign-in number and PIN length, or null. |
+
+#### `my_pin_resets`
+
+```sql
+my_pin_resets()
+returns table (id uuid, status text, created_at timestamptz, ready_at timestamptz)
+```
+
+| | |
+|---|---|
+| Who can call | signed in |
+| Runs as | owner (security definer); checks the caller itself |
+| Defined in | 8800 (latest `8800`) |
+| Called from | `src/lib/queries.ts` → `listMyPinResets` |
+| Notes from the SQL | The owner's side: see open requests on your account, and cancel one. |
 
 #### `my_referral`
 
@@ -813,6 +889,23 @@ returns table ( id uuid, full_name text, email text, phone text, address text, m
 | Called from | `src/lib/queries.ts` → `listStaffInvestorInterests` |
 | Notes from the SQL | staff_investor_interests: the Investors screen p_view 'new' (not replied yet, oldest first) or 'all' (newest first), one page at a time, every row carrying the view's total for the pager. |
 
+#### `staff_pin_resets`
+
+```sql
+staff_pin_resets(p_view text default 'waiting',
+    p_limit integer default 20,
+    p_offset integer default 0)
+returns 
+```
+
+| | |
+|---|---|
+| Who can call | signed in |
+| Runs as | the caller, under RLS |
+| Defined in | 8800 (latest `8800`) |
+| Called from | `src/lib/queries.ts` → `listStaffPinResets` |
+| Notes from the SQL | staff_pin_resets: the PIN resets screen p_view 'waiting' (staff requests not decided yet, oldest first) or 'all' (every reset, email ones too, newest first). Each row carries what the account really holds, to compare with the answers. |
+
 #### `submit_investor_interest`
 
 ```sql
@@ -930,6 +1023,7 @@ leaks, but a new function that reads other people's data must be revoked or chec
 | `activity_person` | `(p_id uuid)` → `jsonb` | server only | 7500 | A person, as the staff pages show them. Internal. |
 | `alert_key_hash` | `(p_key text)` → `text` | open by default | 5300 |  |
 | `area_coord` | `(v double precision)` → `double precision` | open by default | 6100 | The ~1 km square: the middle of a 0.01 degree cell (about 1.1 km north to south, 1 km east to west in Nepal). Like snap_coord, the same point always lands in the same cell, so asking again never narrows it down. |
+| `auth_account_by_phone` | `(p_phone text)` → `table (id uuid, email text, email_confirmed boolean, has_pi…` | service_role | 8800 | The account that signs in with this number: a 4-digit PIN (8100) first, else an old 6-digit phone account (6000). |
 | `auth_user_by_email` | `(p_email text)` → `table (id uuid, confirmed boolean)` | service_role | 8100 | The account with this email, if any, and whether the email is confirmed. |
 | `auto_complete_reported_jobs` | `()` → `integer` | server only | 7700 | A report the hirer never answers completes the job after three days. |
 | `auto_confirm_call_deals` | `()` → `integer` | server only | 6800 | After 7 days without an answer from the worker, a deal counts. Run hourly by pg_cron (below); safe to run any time. |
@@ -974,6 +1068,8 @@ leaks, but a new function that reads other people's data must be revoked or chec
 | `new_profile_slug` | `()` → `text` | open by default | 3000 | Slug generation ~10 characters from random bytes: 36^10 possibilities, so guessing one is not a realistic way to find anybody. |
 | `new_referral_code` | `(p_name text)` → `text` | server only | 7900 |  |
 | `phone_used_by_other` | `(p_phone text, p_user uuid)` → `boolean` | service_role | 8100 | Someone other than p_user already has this number (any of the three places). |
+| `pin_reset_account_busy` | `(p_profile uuid)` → `boolean` | service_role | 8800 | Anything on this account worth taking over: a job, a chat, a call or a post. |
+| `pin_reset_alert` | `(p_request uuid, p_event text)` → `void` | service_role | 8800 | p_event 'asked': a staff request was sent - warn the owner, tell staff. p_event 'done': the PIN was reset - tell the owner. |
 | `post_call_deal_review` | `(deal public.call_deals)` → `void` | server only | 6800 | A deal that counts posts its waiting rating as a review (once). |
 | `public_point` | `(target uuid)` → `table (lat double precision, lng double precision, exact bo…` | server only | 6100 | 2 + 3 + 4. Where a person shows to others: a shop at its spot, anyone else in their ~1 km square. No age limit: the point is a chosen place. |
 | `record_post_moderation` | `(post public.job_posts, p_action text, p_reason text, p_after jsonb, p_link boolean)` → `void` | server only | 7400 | 7200's alert, now naming the right kind of post. |

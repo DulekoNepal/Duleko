@@ -1,6 +1,7 @@
 import { supabase } from "./supabase";
 import { translateStatic, type StringKey } from "./i18n";
 import { localMobile } from "./phone-auth";
+import { IMAGE_MAX_SIDE, shrinkImage } from "./image";
 
 /**
  * 4-digit email codes and 4-digit PINs, through the `account-auth` edge
@@ -39,6 +40,16 @@ const MESSAGES: Record<string, StringKey> = {
   pin_locked: "authPinLocked",
   no_pin: "wrongPin",
   signed_out: "somethingWrong",
+  // A forgotten PIN (8800)
+  no_phone_account: "pinResetNoAccount",
+  use_email: "pinResetUseEmail",
+  use_team: "somethingWrong",
+  reset_details: "pinResetDetailsMissing",
+  reset_photo: "pinResetPhotoBad",
+  id_needed: "pinResetIdNeeded",
+  reset_too_many: "pinResetTooMany",
+  reset_key: "pinResetKeyGone",
+  reset_not_ready: "pinResetNotReady",
 };
 
 type Answer = Record<string, unknown> & { error?: string };
@@ -124,4 +135,138 @@ export async function getMyPin(): Promise<MyPin | null> {
   const { data, error } = await supabase.rpc("my_pin");
   if (error) throw error;
   return data ? (data as MyPin) : null;
+}
+
+// ---- a forgotten PIN (8800) ------------------------------------------------
+
+/**
+ * How this number gets back in: a code to the account's email (shown
+ * half-hidden), or a request to the Duleko team - with a photo of the ID
+ * when the account passed an ID check.
+ */
+export type PinResetRoute = { route: "email"; emailHint: string } | { route: "staff"; needsId: boolean };
+
+export async function startPinReset(phone: string): Promise<PinResetRoute> {
+  const answer = await call("pin_reset_start", { phone: localMobile(phone) });
+  return answer.route === "email"
+    ? { route: "email", emailHint: String(answer.email_hint) }
+    : { route: "staff", needsId: Boolean(answer.needs_id) };
+}
+
+export async function sendPinResetCode(phone: string, lang: "en" | "ne"): Promise<void> {
+  await call("pin_reset_email_send", { phone: localMobile(phone), lang });
+}
+
+/**
+ * The one-time key a reset is finished with. Only the phone that asked
+ * holds it; the server keeps just its hash.
+ */
+export interface ResetTicket {
+  id: string;
+  key: string;
+  /** 98XXXXXXXX */
+  phone: string;
+}
+
+function ticketFrom(answer: Answer, phone: string): ResetTicket {
+  return { id: String(answer.request_id), key: String(answer.key), phone: localMobile(phone) };
+}
+
+/** The right code gives a ticket that's ready at once (for 15 minutes). */
+export async function verifyPinResetCode(phone: string, code: string): Promise<ResetTicket> {
+  return ticketFrom(await call("pin_reset_email_verify", { phone: localMobile(phone), code }), phone);
+}
+
+export interface PinResetAsk {
+  phone: string;
+  fullName: string;
+  area: string;
+  skill: string;
+  coworker: string;
+  idPhoto: File | null;
+}
+
+function fileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
+/** Asks the team. The ticket is kept on this phone until it's used. */
+export async function askPinReset(input: PinResetAsk, lang: "en" | "ne"): Promise<ResetTicket> {
+  const idPhoto = input.idPhoto ? await fileAsDataUrl(await shrinkImage(input.idPhoto, IMAGE_MAX_SIDE.kyc, 0.88)) : undefined;
+  const ticket = ticketFrom(
+    await call("pin_reset_request", {
+      phone: localMobile(input.phone),
+      full_name: input.fullName.trim(),
+      area: input.area.trim(),
+      skill: input.skill.trim(),
+      coworker: input.coworker.trim() || undefined,
+      id_photo: idPhoto,
+      lang,
+    }),
+    input.phone,
+  );
+  saveResetTicket(ticket);
+  return ticket;
+}
+
+/**
+ * Where a request stands. "waiting" is approved but inside its 24 hours;
+ * "ready" means the new PIN can be chosen now.
+ */
+export type PinResetState = "pending" | "waiting" | "ready" | "rejected" | "cancelled" | "used" | "expired";
+
+export interface PinResetStatus {
+  state: PinResetState;
+  readyAt: string | null;
+  rejectReason: string | null;
+}
+
+export async function pinResetStatus(ticket: ResetTicket): Promise<PinResetStatus> {
+  const answer = await call("pin_reset_status", { request_id: ticket.id, key: ticket.key });
+  return {
+    state: answer.status as PinResetState,
+    readyAt: (answer.ready_at as string | null) ?? null,
+    rejectReason: (answer.reject_reason as string | null) ?? null,
+  };
+}
+
+/** Saves the new PIN and signs in. */
+export async function finishPinReset(ticket: ResetTicket, pin: string): Promise<void> {
+  const answer = await call("pin_reset_finish", { request_id: ticket.id, key: ticket.key, pin });
+  if (readResetTicket()?.id === ticket.id) forgetResetTicket();
+  await finishSignIn(answer);
+}
+
+const TICKET_KEY = "duleko.pinReset";
+
+export function readResetTicket(): ResetTicket | null {
+  try {
+    const raw = window.localStorage.getItem(TICKET_KEY);
+    const t = raw ? (JSON.parse(raw) as Partial<ResetTicket>) : null;
+    return t?.id && t.key && t.phone ? (t as ResetTicket) : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveResetTicket(ticket: ResetTicket): void {
+  try {
+    window.localStorage.setItem(TICKET_KEY, JSON.stringify(ticket));
+  } catch {
+    // No storage: the request still reaches the team, but this phone
+    // can't finish it - the waiting screen says to keep the app open.
+  }
+}
+
+export function forgetResetTicket(): void {
+  try {
+    window.localStorage.removeItem(TICKET_KEY);
+  } catch {
+    // Nothing kept, nothing to forget.
+  }
 }

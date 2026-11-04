@@ -50,7 +50,7 @@ it, and the migrations that built it.
 | Way | Sign up | Sign in | Forgot |
 |---|---|---|---|
 | **Email** (default) | Email → 4-digit code by email → choose a password | Email + password | Same 4-digit code, then a new password |
-| **Mobile + PIN** | Nepali mobile number + 4-digit PIN. No SMS code | Number + PIN | No self-service reset yet (see [open items](08-open-items.md)) |
+| **Mobile + PIN** | Nepali mobile number + 4-digit PIN. No SMS code | Number + PIN | A code to the account's email if it has one; otherwise a request the Duleko team approves (see below) |
 | **Google** | One tap | One tap | Google's own |
 
 Email and Google accounts can add a mobile number + PIN later as a second way in (Profile →
@@ -75,16 +75,36 @@ Settings). Signing in that way never touches the email password.
   The number or email, name and photo are kept in `localStorage` (`duleko.savedLogin`) so the
   next sign-in says "Welcome back" with the PIN boxes ready. The PIN or password is never saved.
 
+**Forgot PIN** (`8800`). "Forgot PIN?" under the PIN boxes asks for the number, then:
+
+- **The account has a confirmed email** (an email or Google account that added a PIN): a 4-digit
+  code goes to that email (shown half-hidden, `s*****@gmail.com`), then the member chooses a new
+  PIN and is signed in. Signed in, Settings → Change PIN → "Forgot current PIN?" does the same.
+- **Phone only:** the member fills a short form (name as on the profile, area, one skill,
+  optionally someone they worked with, and a photo of their ID if the account passed an ID
+  check). The phone keeps a one-time key in `localStorage` (`duleko.pinReset`); the server keeps
+  only its hash. The account gets an alert ("Someone asked to reset your PIN") with a Cancel
+  button at the top of Settings. Staff compare the answers with the account at `/staff/pins` and
+  approve or reject, with no call. After approval there is a 24-hour wait (none for an account
+  with no jobs, chats, calls or posts) so the real owner can still cancel; then the phone that
+  asked chooses the new PIN and is signed in. The key works once and runs out 3 days after
+  approval. Nobody ever reads out or sees a PIN. Up to 3 requests a day per number, 40 in all;
+  a new request replaces the last open one.
+
+Every reset, either way, is a row in `pin_reset_requests`, and the owner is told when the PIN
+changes.
+
 **Google in the Android app.** Google refuses sign-in inside a WebView, so the app opens Google
 in a Chrome Custom Tab. Supabase sends the browser to `com.duleko.app://auth-callback`, Android
 hands that back to the app, and the app swaps the one-time code for a session (PKCE).
 
-**Where:** `AuthScreen`, `PhonePinFields`, Settings → sign-in methods.
+**Where:** `AuthScreen`, `ForgotPinFlow`, `PhonePinFields`, Settings → sign-in methods, `/staff/pins`.
 **Code:** `src/lib/account-auth.ts`, `src/lib/phone-auth.ts`, `src/lib/google-sign-in.ts`,
-`src/lib/saved-login.ts`, `supabase/functions/account-auth`.
+`src/lib/saved-login.ts`, `supabase/functions/account-auth`, `src/routes/PinResetsScreen.tsx`.
 **Data/API:** `auth_email_codes`, `account_pins`, `phone_account_exists`, `phone_pin_length`,
-`my_pin`, edge function `account-auth` (6 actions, see [API](04-api.md#account-auth)).
-**Built in:** `1200`, `6000`, `8100`.
+`my_pin`, `pin_reset_requests`, `staff_pin_resets`, `decide_pin_reset`, `my_pin_resets`,
+`cancel_pin_reset`, edge function `account-auth` (12 actions, see [API](04-api.md#account-auth)).
+**Built in:** `1200`, `6000`, `8100`, `8800`.
 
 ---
 

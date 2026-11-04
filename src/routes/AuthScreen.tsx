@@ -8,7 +8,7 @@ import { Field, Input, Label } from "@/components/ui/field";
 import { OtpInput } from "@/components/ui/otp-input";
 import { HeaderToggles } from "@/components/duleko/Layout";
 import { MobileNumberInput, PinField } from "@/components/duleko/PhonePinFields";
-import { mailto } from "@/components/duleko/site/actions";
+import { ForgotPinFlow } from "@/components/duleko/ForgotPinFlow";
 import { AccountAuthError, phonePinLength, pinSignIn, pinSignUp, sendEmailCode, verifyEmailCode } from "@/lib/account-auth";
 import { onBackFromGoogle, signInWithGoogle } from "@/lib/google-sign-in";
 import { OLD_PIN_LENGTH, PIN_LENGTH, authPhone, isNepaliMobile, isWeakPin, pinToPassword } from "@/lib/phone-auth";
@@ -32,8 +32,8 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * One step at a time. A new email account goes email -> code -> password;
  * a forgotten password goes forgotEmail -> code -> password. The code
  * signs them in, and the session hook holds this screen on "password"
- * until one is saved (holdForPassword). A forgotten PIN has no code yet
- * (no SMS), so "forgotPin" says who resets it.
+ * until one is saved (holdForPassword). A forgotten PIN is ForgotPinFlow's:
+ * a code to the account's email, or a request to the team (8800).
  */
 type View = "auth" | "code" | "forgotEmail" | "password" | "forgotPin";
 
@@ -82,6 +82,8 @@ export function AuthScreen({
   const [code, setCode] = useState("");
   const [cooldown, setCooldown] = useState(0);
   const [newPassword, setNewPassword] = useState("");
+  // The number typed before "Forgot PIN?", so it needn't be typed again.
+  const [forgotPinPhone, setForgotPinPhone] = useState("");
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -431,21 +433,7 @@ export function AuthScreen({
                 </form>
               )}
 
-              {view === "forgotPin" && (
-                <>
-                  <p className="mb-5 text-sm leading-relaxed text-slate-600">{t("authForgotPinBody")}</p>
-                  <a
-                    href={mailto(t("authForgotPinSubject"))}
-                    className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-700 px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-800"
-                  >
-                    <Mail className="h-4 w-4" aria-hidden />
-                    {t("authForgotPinEmail")}
-                  </a>
-                  <button type="button" onClick={goToAuth} className={quietLink}>
-                    {t("backToSignIn")}
-                  </button>
-                </>
-              )}
+              {view === "forgotPin" && <ForgotPinFlow initialPhone={forgotPinPhone} onDone={goToAuth} />}
 
               {view === "auth" && (
                 <>
@@ -464,7 +452,8 @@ export function AuthScreen({
                         setNotice(null);
                         setError(message);
                       }}
-                      onForgotPin={() => {
+                      onForgotPin={(typed) => {
+                        setForgotPinPhone(typed);
                         setView("forgotPin");
                         resetTransient();
                       }}
@@ -746,7 +735,8 @@ function PhonePinForm({
   agreed: boolean;
   agreement: React.ReactNode;
   onError: (message: string | null) => void;
-  onForgotPin: () => void;
+  /** With whatever number is typed so far. */
+  onForgotPin: (phone: string) => void;
 }) {
   const { t } = useI18n();
   const [phone, setPhone] = useState(initialPhone);
@@ -856,7 +846,7 @@ function PhonePinForm({
           mode === "signin" && (
             <button
               type="button"
-              onClick={onForgotPin}
+              onClick={() => onForgotPin(phone)}
               className="mt-2 block text-sm font-medium text-brand-700 hover:text-brand-800"
             >
               {t("authForgotPin")}

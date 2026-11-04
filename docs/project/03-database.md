@@ -249,7 +249,7 @@ Created in `8100` · RLS on · 0 policies
 | Column | Type and rules | Added in |
 |---|---|---|
 | `email` | text primary key | 8100 |
-| `purpose` | text not null check (purpose in ('signup', 'reset')) | 8100 |
+| `purpose` | text not null | 8100 |
 | `code_hash` | text not null | 8100 |
 | `expires_at` | timestamptz not null | 8100 |
 | `attempts` | int not null default 0 | 8100 |
@@ -258,6 +258,8 @@ Created in `8100` · RLS on · 0 policies
 | `hour_count` | int not null default 0 | 8100 |
 | `day_start` | timestamptz not null default now() | 8100 |
 | `day_failed` | int not null default 0 | 8100 |
+
+Table rules: `constraint auth_email_codes_purpose_check check (purpose in ('signup', 'reset', 'pin_reset'))`
 
 ### Work
 
@@ -607,7 +609,7 @@ Created in `2500` · RLS on · 0 policies
 
 Table rules: `constraint notification_deliveries_status_check check (status in ('pending','sending','sent','failed','skipped'))`
 
-Triggers: `trg_notification_deliveries_notice` before insert → `decorate_notice_delivery()` · `trg_notification_deliveries_email_limit` before insert → `apply_email_daily_limit()` · `trg_notification_deliveries_job` before insert → `decorate_job_delivery()` · `trg_notification_deliveries_kyc` before insert → `decorate_kyc_delivery()` · `trg_notification_deliveries_profile` before insert → `decorate_profile_delivery()` · `trg_notification_deliveries_moderation` before insert → `decorate_moderation_delivery()` · `trg_notification_deliveries_deal_dispute` before insert → `decorate_deal_dispute_delivery()` · `trg_notification_deliveries_a_investor` before insert → `decorate_investor_delivery()`
+Triggers: `trg_notification_deliveries_notice` before insert → `decorate_notice_delivery()` · `trg_notification_deliveries_email_limit` before insert → `apply_email_daily_limit()` · `trg_notification_deliveries_job` before insert → `decorate_job_delivery()` · `trg_notification_deliveries_kyc` before insert → `decorate_kyc_delivery()` · `trg_notification_deliveries_profile` before insert → `decorate_profile_delivery()` · `trg_notification_deliveries_moderation` before insert → `decorate_moderation_delivery()` · `trg_notification_deliveries_deal_dispute` before insert → `decorate_deal_dispute_delivery()` · `trg_notification_deliveries_a_investor` before insert → `decorate_investor_delivery()` · `trg_notification_deliveries_pin_reset` before insert → `decorate_pin_reset_delivery()`
 
 #### `notification_prefs`
 
@@ -903,6 +905,35 @@ Created in `2400` · RLS on · 0 policies
 
 Triggers: `trg_app_settings_touch` before update → `touch_updated_at()`
 
+### Other
+
+#### `pin_reset_requests`
+
+Created in `8800` · RLS on · 0 policies
+
+| Column | Type and rules | Added in |
+|---|---|---|
+| `id` | uuid primary key default gen_random_uuid() | 8800 |
+| `user_id` | uuid not null references auth.users (id) on delete cascade | 8800 |
+| `phone` | text not null check (phone ~ '^9[678][0-9]{8}$') | 8800 |
+| `via` | text not null check (via in ('email', 'staff')) | 8800 |
+| `key_hash` | text not null | 8800 |
+| `status` | text not null default 'pending' check (status in ('pending', 'approved', 'rejected', 'cancelled', 'used')) | 8800 |
+| `full_name` | text check (full_name is null or char_length(full_name) <= 100) | 8800 |
+| `area` | text check (area is null or char_length(area) <= 100) | 8800 |
+| `skill` | text check (skill is null or char_length(skill) <= 100) | 8800 |
+| `coworker` | text check (coworker is null or char_length(coworker) <= 100) | 8800 |
+| `id_photo_path` | text | 8800 |
+| `lang` | text not null default 'en' check (lang in ('en', 'ne')) | 8800 |
+| `created_at` | timestamptz not null default now() | 8800 |
+| `decided_by` | uuid references public.profiles (id) on delete set null | 8800 |
+| `decided_at` | timestamptz | 8800 |
+| `reject_reason` | text check (reject_reason in ('details_wrong', 'id_mismatch', 'id_missing', 'suspicious', 'other')) | 8800 |
+| `ready_at` | timestamptz | 8800 |
+| `expires_at` | timestamptz | 8800 |
+| `used_at` | timestamptz | 8800 |
+| `cancelled_at` | timestamptz | 8800 |
+
 <!-- /GEN:tables -->
 
 ---
@@ -1047,6 +1078,7 @@ add its text and target in `src/lib/i18n*.ts` and `src/lib/notification-target.t
 | `trg_notification_deliveries_kyc` | `notification_deliveries` | before insert | `decorate_kyc_delivery()` | 6300 |
 | `trg_notification_deliveries_moderation` | `notification_deliveries` | before insert | `decorate_moderation_delivery()` | 7400 |
 | `trg_notification_deliveries_notice` | `notification_deliveries` | before insert | `decorate_notice_delivery()` | 5000 |
+| `trg_notification_deliveries_pin_reset` | `notification_deliveries` | before insert | `decorate_pin_reset_delivery()` | 8800 |
 | `trg_notification_deliveries_profile` | `notification_deliveries` | before insert | `decorate_profile_delivery()` | 6400 |
 | `trg_notification_prefs_touch` | `notification_prefs` | before update | `touch_updated_at()` | 0100 |
 | `trg_notifications_deliver` | `notifications` | after insert | `enqueue_notification_delivery()` | 2500 |

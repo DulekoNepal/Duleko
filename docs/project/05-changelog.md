@@ -2178,6 +2178,63 @@ a call (6800), so those follow the new rule without changes.
 ```
 </details>
 
+### 8800 :: Forgot PIN, end to end
+
+`20260101008800_pin_resets.sql`
+
+- **New tables:** `pin_reset_requests`
+- **New functions:** `decorate_pin_reset_delivery`, `auth_account_by_phone`, `pin_reset_account_busy`, `pin_reset_alert`, `staff_pin_resets`, `count_pin_resets_waiting`, `decide_pin_reset`, `my_pin_resets`, `cancel_pin_reset`
+- **Triggers:** `trg_notification_deliveries_pin_reset on notification_deliveries`
+
+<details><summary>What the file says about itself</summary>
+
+```text
+Run after 8700. Until now a forgotten 4-digit PIN had no way back:
+the sign-in screen only offered to email the team, and staff couldn't
+reset one by SQL (the hash needs PIN_PEPPER, which only the edge
+function `account-auth` holds). Now there are two ways back:
+
+  A. By email code. An account with a confirmed email (an email or
+     Google account that added a number + PIN) gets a 4-digit code at
+     that email, the same kind as sign-up (8100), and then chooses a
+     new PIN. Also from Settings > Change PIN > "Forgot current PIN?".
+
+  B. Asked of the team, no call needed. A phone-only account fills a
+     short form: name, area, one skill, optionally someone they worked
+     with, and - if the account passed an ID check - a photo of the
+     same ID. The phone that asked keeps a secret key (only its hash
+     is here). Then:
+       1. the account gets an alert: "Someone asked to reset your PIN.
+          Not you? Cancel it in Settings."
+       2. staff compare the answers with the account at /staff/pins
+          and approve or reject;
+       3. approved, it waits 24 hours (none for an account with no
+          jobs, chats, calls or posts - nothing in it to take), so the
+          real owner can still cancel;
+       4. then the phone holding the key chooses the new PIN and is
+          signed in. The key works once and runs out 3 days after
+          approval. Nobody ever reads out or sees a PIN.
+
+Both ways leave a row in pin_reset_requests, so every reset is on
+record: who asked, how, who decided, and when it was used.
+
+  pin_reset_requests       one row per reset (email or staff)
+  auth_account_by_phone()  the account behind a number (service only)
+  pin_reset_account_busy() jobs, chats, calls or posts on an account
+  pin_reset_alert()        alerts for a request or a reset (service only)
+  staff_pin_resets()       the staff screen, a page at a time
+  count_pin_resets_waiting()  the count on Profile > Staff
+  decide_pin_reset()       staff approve or reject
+  my_pin_resets()          Settings: open requests on your account
+  cancel_pin_reset()       Settings: "Not me - cancel"
+
+After running this file, redeploy the function:
+  supabase functions deploy account-auth --no-verify-jwt
+
+Safe to run more than once.
+```
+</details>
+
 <!-- /GEN:migrations -->
 
 ---

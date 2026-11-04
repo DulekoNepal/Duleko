@@ -23,6 +23,7 @@ import {
   Star,
   ThumbsUp,
   TrendingUp,
+  KeyRound,
   UserCheck,
   UserPlus,
   XCircle,
@@ -87,6 +88,8 @@ const KIND_ICON: Record<string, { icon: LucideIcon; tone: IconTone }> = {
   call_deal: { icon: Handshake, tone: "brand" },
   deal_dispute: { icon: Handshake, tone: "amber" },
   investor_interest: { icon: TrendingUp, tone: "green" },
+  pin_reset: { icon: KeyRound, tone: "amber" },
+  pin_reset_review: { icon: KeyRound, tone: "amber" },
 };
 
 export function NotificationsScreen() {

@@ -186,18 +186,30 @@ fail with `ACCOUNT_SUSPENDED`.
 
 ### Someone forgot their PIN
 
-- **Email or Google account:** they sign in that way, then set a new PIN in Settings.
-- **Old 6-digit PIN, phone only:** after checking it's really them, in the SQL editor:
+They tap **Forgot PIN?** on the sign-in screen (`8800`). An account with an email gets a code
+there and needs nobody. A phone-only account sends a request, which shows up at **Profile →
+Staff → PIN resets** (`/staff/pins`) with an alert to every staff member.
+
+1. Compare **They wrote** with **The account has**: name, area, skill, and the person they say
+   they worked with. For an ID-checked account, compare the ID photo they just sent with the one
+   from the account's ID check.
+2. Mind the flags: several requests for the same number, many wrong PINs just before, or an
+   account with jobs and chats (those get the 24-hour wait).
+3. **Approve** or **Reject** with a reason. No call is needed; call only if unsure. You can't
+   decide a request for your own account.
+
+After approval the member chooses a new PIN on the phone that asked: after 24 hours, or at once
+for an empty account. The owner is alerted and can cancel from Settings until then. Never ask a
+member for their PIN, and never set one for them.
+
+**Old 6-digit PIN, phone only:** the same Forgot PIN flow works and moves them to 4 digits. The
+old SQL reset still works if ever needed:
 
   ```sql
   update auth.users
   set encrypted_password = extensions.crypt('Duleko-PIN-' || '<new 6 digits>', extensions.gen_salt('bf'))
   where phone = '977<number>';
   ```
-
-- **New 4-digit PIN, phone only:** there is no safe manual reset yet: the hash needs
-  `PIN_PEPPER`, which only the edge function knows. A staff reset action in `account-auth` is an
-  [open item](08-open-items.md).
 
 ### A member must change a verified name or age
 
