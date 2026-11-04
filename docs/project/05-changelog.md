@@ -22,7 +22,8 @@ All builds are in `release-builds/` (gitignored) as `duleko-v<version>-code<code
 
 | Version | Code | Date | Highlights |
 |---|---|---|---|
-| **1.6** | 10 | 31 Oct 2026 | Email sign-up with a 4-digit code; 4-digit PINs; new sign-in and Home; Duleko-made covers that follow the time of day; green/orange badge from ID and certificate checks; Get verified in two steps; account setup in three steps; new "Who can call me" choices; investor form; staff settle disputed deals |
+| **1.7** | 11 | 4 Nov 2026 | Forgot PIN by email code or a team-approved request (no call); staff PIN resets; Google Play's update screen as soon as a new version is out |
+| 1.6 | 10 | 31 Oct 2026 | Email sign-up with a 4-digit code; 4-digit PINs; new sign-in and Home; Duleko-made covers that follow the time of day; green/orange badge from ID and certificate checks; Get verified in two steps; account setup in three steps; new "Who can call me" choices; investor form; staff settle disputed deals |
 | 1.5 | 9 | 20 Oct 2026 | Vet skill; the hirer confirms a job is done; remembered login; referral codes; price per hour/day/km; full-screen profile photos; Staff tab; faster chat; keyboard kept out of the way |
 | 1.4 | 8 | 18 Oct 2026 | Skills as open cards; skill taps show everyone nearest first; call setting when adding a phone; hiring vs offering posts; "Did you have a deal?" after a call; verified names locked |
 | 1.3 | 7 | 11 Oct 2026 | Mobile number + PIN sign-in; calmer first screen; Google sign-in in the app; job board and My Work; real map with private locations; payment details; Nepali (BS) dates |
@@ -31,7 +32,7 @@ All builds are in `release-builds/` (gitignored) as `duleko-v<version>-code<code
 | 1.0 | 4 | 20 Sep 2026 | Compact header and tab bar; fixed system-bar overlap |
 | 1.0 | 3 | 19 Sep 2026 | First release build |
 
-Next release: **1.7, code 11**.
+Next release: **1.8, code 12**.
 
 ---
 

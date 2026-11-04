@@ -1,6 +1,7 @@
 import { Capacitor } from "@capacitor/core";
 import { App as CapacitorApp } from "@capacitor/app";
 import { StatusBar, Style } from "@capacitor/status-bar";
+import { AppUpdate, AppUpdateAvailability } from "@capawesome/capacitor-app-update";
 import { Badge } from "@capawesome/capacitor-badge";
 
 /**
@@ -18,6 +19,8 @@ import { Badge } from "@capawesome/capacitor-badge";
  *   here as the source of truth.
  * - Status bar: matched to the app's own light or dark chrome instead of
  *   the OS default - see setStatusBarTheme(), called by lib/theme.ts.
+ * - Updates: a new version on Google Play is offered as soon as the app
+ *   opens or comes back - see promptForUpdate().
  */
 export function setupNativeAndroid(): void {
   if (Capacitor.getPlatform() !== "android") return;
@@ -34,6 +37,35 @@ export function setupNativeAndroid(): void {
     }
   });
 
+  void promptForUpdate();
+  CapacitorApp.addListener("resume", () => void promptForUpdate());
+}
+
+/** At most one Play check an hour when the app comes back; always on launch. */
+const UPDATE_CHECK_EVERY_MS = 60 * 60 * 1000;
+let lastUpdateCheck = 0;
+
+/**
+ * A newer version on Google Play: Play's own full-screen "Update available"
+ * screen, the one other apps show, which downloads and restarts into the
+ * new version. Closing it just asks again next time. Only an install from
+ * Play can be updated this way - a sideloaded or debug build says no
+ * update and nothing shows.
+ */
+async function promptForUpdate(): Promise<void> {
+  const now = Date.now();
+  if (now - lastUpdateCheck < UPDATE_CHECK_EVERY_MS) return;
+  lastUpdateCheck = now;
+  try {
+    const info = await AppUpdate.getAppUpdateInfo();
+    const ready =
+      info.updateAvailability === AppUpdateAvailability.UPDATE_AVAILABLE ||
+      // Started earlier and the app was closed mid-way: carry on.
+      info.updateAvailability === AppUpdateAvailability.UPDATE_IN_PROGRESS;
+    if (ready && info.immediateUpdateAllowed) await AppUpdate.performImmediateUpdate();
+  } catch {
+    // Not installed from Play, or Play unreachable: try again later.
+  }
 }
 
 /**

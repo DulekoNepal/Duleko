@@ -722,14 +722,15 @@ The same React app wrapped with **Capacitor 8**.
 | | |
 |---|---|
 | App id | `com.duleko.app` |
-| Current version | `1.6` (versionCode `10`) |
+| Current version | `1.7` (versionCode `11`) |
 | SDK | min 24 (Android 7.0), target and compile 36 |
-| Native plugins | App, Browser, Status Bar, Splash Screen, Geolocation, Share, Clipboard, Filesystem, Badge |
+| Native plugins | App, Browser, Status Bar, Splash Screen, Geolocation, Share, Clipboard, Filesystem, Badge, App Update |
 | Native code | `MainActivity`, `PhoneAlertsPlugin` and `PhoneAlertsWorker` (Java) |
 | Permissions | Internet, post notifications, coarse and fine location |
 
 Native-only behaviour lives in `src/lib/native-android.ts`: the hardware back button navigates
-back instead of exiting, and the status bar matches the light or dark theme.
+back instead of exiting, the status bar matches the light or dark theme, and a new version on
+Google Play is offered with Play's own update screen as soon as the app opens or comes back.
 
 Google sign-in in the app (`src/lib/google-sign-in.ts`) opens Google in a Chrome Custom Tab,
 because Google refuses to sign in inside a WebView. Supabase then sends the browser to
@@ -740,6 +741,7 @@ one-time code for a session (PKCE).
 
 | Version | Code | Date | Highlights |
 |---|---|---|---|
+| 1.7 | 11 | 4 Nov 2026 | Forgot PIN: a code to your email, or a request the Duleko team approves with no call; staff PIN resets screen; the app offers each new version from Google Play as soon as it opens |
 | 1.6 | 10 | 31 Oct 2026 | Email sign-up with a 4-digit code and 4-digit PINs, a new sign-in and Home, Duleko-made covers that follow the time of day, a green/orange verified badge from ID and certificate checks, Get verified in two steps, account setup in three steps, who can call you, an investor form, and staff settling disputed deals |
 | 1.5 | 9 | 20 Oct 2026 | Vet skill, the hirer confirms a job is done, remembered login, referral codes (a free job each side), price per hour/day/km on posts, full-screen profile photos, a Staff tab, faster chat and the keyboard kept out of the way |
 | 1.4 | 8 | 18 Oct 2026 | Skills as four open cards, skill taps show everyone nearest first, a call setting when adding your phone, hiring and service posts, "Did you have a deal?" after a call, verified names locked |
