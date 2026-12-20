@@ -11,6 +11,7 @@ import {
   LogIn,
   MapPin,
   Megaphone,
+  Phone,
   Plus,
   Search,
   Star,
@@ -34,6 +35,7 @@ import { BrandWatermark } from "@/components/duleko/site/ui";
 import { siteSkill, siteSkillName } from "@/components/duleko/site/skills";
 import { AreaPickerDialog, JobCard, JobCardSkeleton } from "@/components/duleko/jobs/JobParts";
 import { PostJobDialog } from "@/components/duleko/jobs/PostJobDialog";
+import { RequestWorkDialog } from "@/components/duleko/RequestWorkDialog";
 import { useI18n, type StringKey } from "@/lib/i18n";
 import { useSession } from "@/hooks/use-session";
 import { Avatar } from "@/components/ui/avatar";
@@ -41,9 +43,19 @@ import { useGuestMode } from "@/hooks/use-guest-mode";
 import { useHomeArea } from "@/hooks/use-home-area";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useMyLocation } from "@/hooks/use-my-location";
-import { countPendingForMe, listCommunity, listJobPosts, listNotices, listSkills, searchWorkers, skillCounts } from "@/lib/queries";
+import { trackCallTap } from "@/lib/call-tracking";
+import {
+  countPendingForMe,
+  getCallableNumbers,
+  listCommunity,
+  listJobPosts,
+  listNotices,
+  listSkills,
+  searchWorkers,
+  skillCounts,
+} from "@/lib/queries";
 import { districtLabel, municipalityLabel } from "@/lib/nepal";
-import { cn, formatNumber, initials, skillName, todayKey } from "@/lib/utils";
+import { cn, formatNumber, initials, locationLine, skillName, todayKey } from "@/lib/utils";
 import type { JobPostKind, Profile, Skill, SkillCategory, WorkerCardData } from "@/lib/types";
 
 // Leaflet and its tiles load after the rest of Home, not with it.
@@ -756,7 +768,10 @@ const VERIFIED_PAGE_SIZE = 30;
 const VERIFIED_MAX_PAGES = 4;
 
 function NearbyPeople({ area, where }: { area: string | null; where: string }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const { profile } = useSession();
+  const { requestSignIn } = useGuestMode();
+  const [requestFor, setRequestFor] = useState<WorkerCardData | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState({ start: true, end: true });
 
@@ -790,6 +805,17 @@ function NearbyPeople({ area, where }: { area: string | null; where: string }) {
     },
   });
   const items = people.data ?? [];
+
+  // Numbers for the Call buttons, in one request. RLS hands back only the
+  // people this viewer may call (their "who can call me" rule); the rest
+  // get Request instead, the same as in search results.
+  const ids = items.map((w) => w.id);
+  const callable = useQuery({
+    queryKey: ["callable-numbers", profile?.id, ids],
+    queryFn: () => getCallableNumbers(ids),
+    enabled: Boolean(profile) && ids.length > 0,
+    staleTime: 5 * 60_000,
+  });
 
   // Whether there is more of the row either way - for the arrow buttons.
   function measure() {
@@ -865,9 +891,28 @@ function NearbyPeople({ area, where }: { area: string | null; where: string }) {
           className="no-scrollbar -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1.5 pt-0.5 md:mx-0 md:scroll-px-0 md:px-0"
         >
           {items.map((worker) => (
-            <PersonCard key={worker.id} worker={worker} />
+            <PersonCard
+              key={worker.id}
+              worker={worker}
+              phone={callable.data?.[worker.id] ?? null}
+              // Guests: Call asks them to log in. Members who may not call
+              // get Request, which opens the work request form.
+              onCallSignIn={profile ? undefined : requestSignIn}
+              onRequest={profile ? () => setRequestFor(worker) : undefined}
+            />
           ))}
         </div>
+      )}
+
+      {profile && requestFor && (
+        <RequestWorkDialog
+          key={requestFor.id}
+          open
+          onClose={() => setRequestFor(null)}
+          worker={{ id: requestFor.id, full_name: requestFor.full_name }}
+          employerProfileId={profile.id}
+          defaultLocation={locationLine(profile, lang)}
+        />
       )}
     </HomeSection>
   );
@@ -893,7 +938,22 @@ function PersonPhoto({ worker }: { worker: WorkerCardData }) {
   );
 }
 
-function PersonCard({ worker }: { worker: WorkerCardData }) {
+/**
+ * One verified person on Home. The whole card opens their profile; the
+ * button at the bottom sits above that link: Call when this viewer may
+ * call them, Request otherwise (December 2026 list, item 5).
+ */
+function PersonCard({
+  worker,
+  phone,
+  onCallSignIn,
+  onRequest,
+}: {
+  worker: WorkerCardData;
+  phone: string | null;
+  onCallSignIn?: () => void;
+  onRequest?: () => void;
+}) {
   const { t, lang } = useI18n();
   const skill = worker.skills?.[0];
   const near =
@@ -904,12 +964,14 @@ function PersonCard({ worker }: { worker: WorkerCardData }) {
         districtLabel(worker.district, lang);
   const available = worker.is_available && worker.free_on_day;
 
+  const buttonClass =
+    "relative z-[2] mt-2 inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2";
+  const callClass = cn(buttonClass, "bg-brand-700 text-white hover:bg-brand-800");
+
   return (
-    <Link
-      to="/worker/$workerId"
-      params={{ workerId: worker.id }}
+    <div
       className={cn(
-        "group flex shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-sm transition-all duration-200 hover:border-brand-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600",
+        "group relative flex shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-sm transition-all duration-200 hover:border-brand-300 hover:shadow-md has-[a.card-link:focus-visible]:ring-2 has-[a.card-link:focus-visible]:ring-brand-600",
         PERSON_CARD_WIDTH,
       )}
     >
@@ -959,8 +1021,37 @@ function PersonCard({ worker }: { worker: WorkerCardData }) {
             </span>
           )}
         </span>
+        {phone ? (
+          // Each tap is counted, and coming back asks how the call went (6800).
+          <a href={`tel:${phone}`} onClick={() => trackCallTap(worker.id)} className={callClass}>
+            <Phone className="h-3.5 w-3.5" aria-hidden />
+            {t("callNow")}
+          </a>
+        ) : onCallSignIn ? (
+          <button type="button" onClick={onCallSignIn} className={callClass}>
+            <Phone className="h-3.5 w-3.5" aria-hidden />
+            {t("callNow")}
+          </button>
+        ) : (
+          onRequest && (
+            <button
+              type="button"
+              onClick={onRequest}
+              className={cn(buttonClass, "border border-slate-200 bg-surface text-brand-700 hover:border-brand-600 hover:bg-brand-50")}
+            >
+              {t("requestShort")}
+            </button>
+          )
+        )}
       </span>
-    </Link>
+      {/* After the content, so it lies over the card; the button sits above it. */}
+      <Link
+        to="/worker/$workerId"
+        params={{ workerId: worker.id }}
+        aria-label={worker.full_name}
+        className="card-link absolute inset-0 z-[1] focus-visible:outline-none"
+      />
+    </div>
   );
 }
 
