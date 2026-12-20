@@ -13,7 +13,7 @@ Ordered by urgency.
 
 | # | Item | Why it matters | What to do |
 |---|---|---|---|
-| 1 | **Fees start 17 Nov 2026** | The first jobs that carry Duleko's fee; Mangsir's fees are due 15 Poush | Make sure Duleko's own payment account is set; run one real job end to end and check `fee_account`; post a notice telling members before the date |
+| 1 | **Ship worker plans (`8900`, `9000`)** | Built and checked on a test page on 20 Dec 2026. The app reads `plan_account` and `plan_prices`, so the migrations must run first | Run `8900` (if not yet) and `9000` in the SQL editor, then push. Check Duleko's account shows on duleko.com/plans; send and confirm one test payment; post a notice that the fee has ended |
 | 2 | 4-digit PIN sign-in not confirmed live | Email sign-up passed a live test on 28 Oct; a 4-digit PIN sign-in hadn't been tested then | Sign up and sign in with a number + PIN on duleko.com and in the 1.6 app; also add a number + PIN to an email account |
 | 3 | **Ship Forgot PIN (`8800`)** | Built and checked on a test page on 4 Nov, not yet live: without the migration and redeploy, Forgot PIN fails | Run `8800` in the SQL editor, then `supabase functions deploy account-auth --no-verify-jwt`, then push. Test both ways live (an email account and a phone-only one); release 1.7 for the app |
 | 4 | `send-notifications` redeploy for `8500` | Without it investor emails arrive with no Reply-To | Redeploy once if not done since 30 Oct |

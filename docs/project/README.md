@@ -42,14 +42,14 @@ markers, not inside them.
 | Edge functions | `account-auth`, `send-notifications`, `sync-brevo-contacts` |
 | Git | `main` level with `origin/main` |
 | Code size | ≈46k lines of TypeScript in 184 files, ≈12.5k lines of SQL, 579 lines of Java |
-| **Next milestone** | **17 Nov 2026 (1 Mangsir 2083): Duleko's fee starts** on jobs requested from that day |
+| **Next milestone** | Run `8900` and `9000` in the SQL editor, then ship worker plans (they replace the fee) |
 
 ### In numbers
 
 <!-- GEN:stats -->
 | Migrations | Tables | Functions | Called by the app | Triggers | Policies | Cron jobs in migrations |
 |---|---|---|---|---|---|---|
-| 88 | 46 | 172 | 51 | 69 | 74 | 2 |
+| 90 | 49 | 194 | 54 | 70 | 80 | 3 |
 <!-- /GEN:stats -->
 
 *"Functions" counts every Postgres function, including trigger functions and small helpers.
@@ -63,8 +63,8 @@ Duleko (डुलेको) is a bilingual (English / नेपाली) local 
 Kapilvastu. Everyone has one profile: add a skill and you can be found as a worker; anyone can
 hire anyone. People find workers by skill and place (list or map) or post a job and let workers
 send offers. Both sides agree a price, the worker does the job, the hirer confirms it, and both
-rate each other. Duleko never moves money: workers show their bank or wallet details, and from
-17 Nov 2026 pay Duleko a small monthly fee on completed jobs. Trust comes from staff-checked IDs
+rate each other. Duleko never moves money: workers show their bank or wallet details. Workers get
+5 direct calls a year free and can buy a yearly Standard or Premium plan on the website for more. Trust comes from staff-checked IDs
 and certificates (a green or orange badge), reviews, and strict privacy rules on phone numbers
 and locations. It runs as a website and an Android app on free tiers.
 

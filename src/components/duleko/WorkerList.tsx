@@ -2,6 +2,7 @@ import { Navigation, Phone, Star } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { Avatar } from "@/components/ui/avatar";
 import { VerifiedBadge } from "./VerifiedBadge";
+import { PlanBadge } from "./payments/PlanBadge";
 import { useI18n } from "@/lib/i18n";
 import { trackCallTap } from "@/lib/call-tracking";
 import { cn, formatNumber, locationShort, skillName } from "@/lib/utils";
@@ -86,6 +87,7 @@ export function WorkerRow({
         <div className="flex min-w-0 items-center gap-1">
           <h3 className="truncate text-sm font-semibold text-slate-900">{worker.full_name}</h3>
           <VerifiedBadge staffRole={worker.staff_role} verified={worker.is_verified} skillVerified={worker.skill_verified} />
+          <PlanBadge plan={worker.plan} className="ml-0.5" />
         </div>
 
         {skills.length > 0 && (

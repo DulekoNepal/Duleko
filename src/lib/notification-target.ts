@@ -86,18 +86,15 @@ export async function openNotification(
     return;
   }
 
-  // Duleko's fees: the verdict on your payment, or (staff) one to check.
-  // A free job from a referral: where free jobs are counted.
-  if (n.kind === "referral") {
-    void navigate({ to: "/fees" });
+  // Worker plans (9000): your plan or payment news, and calls from a
+  // referral, open Plans; (staff) a payment to check opens Staff plans.
+  // Older fee alerts land in the same places now that the fee has ended.
+  if (n.kind === "plan" || n.kind === "referral" || n.kind === "fee_payment") {
+    void navigate({ to: "/plans" });
     return;
   }
-  if (n.kind === "fee_payment") {
-    void navigate({ to: "/fees" });
-    return;
-  }
-  if (n.kind === "fee_review") {
-    void navigate({ to: "/staff/fees" });
+  if (n.kind === "plan_review" || n.kind === "fee_review") {
+    void navigate({ to: "/staff/plans" });
     return;
   }
 

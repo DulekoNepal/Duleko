@@ -164,7 +164,7 @@ A map of which function does what. Full signatures are in the [reference](#rpc-r
 | Job board | | `make_job_offer`, `withdraw_job_offer`, `choose_job_offer`, `close_job_post` | `staff_edit_job_post`, `staff_close_job_post`, `staff_delete_job_post` |
 | Calls and deals | | `log_call`, `call_to_ask_about`, `answer_call`, `my_call_deals_to_confirm`, `respond_call_deal` | `recent_call_deals`, `remove_call_deal`, `staff_call_deals`, `settle_call_deal` |
 | Verification | | `submit_kyc` | `review_kyc`, `review_certificate` |
-| Fees | | `fee_account` (own) | `fee_account` (any worker), `fee_overview` |
+| Plans | `plan_of` | `plan_account` (own) | `plan_account` (anyone), `staff_plan_overview`, `staff_set_plan` (admin) |
 | Referrals | | `apply_referral`, `my_referral` | |
 | Activity | `public_activity_stats` | | `activity_stats`, `activity_list`, `activity_item`, `set_public_stats` (admin) |
 | Investors | `submit_investor_interest` | | `staff_investor_interests`, `count_new_investor_interests`, `mark_investor_interest_replied` |
@@ -179,7 +179,7 @@ Generated from the migrations: the latest signature, return shape, who may call 
 migration that defined it, and the exact place in the app that calls it.
 
 <!-- GEN:rpcs -->
-51 functions are called by the app or the Android background job.
+54 functions are called by the app or the Android background job.
 
 #### `activity_item`
 
@@ -259,9 +259,9 @@ returns jsonb
 |---|---|
 | Who can call | signed in |
 | Runs as | owner (security definer); checks the caller itself |
-| Defined in | 7900 (latest `7900`) |
+| Defined in | 7900 → 9000 (latest `9000`) |
 | Called from | `src/lib/queries.ts` → `applyReferral` |
-| Notes from the SQL | Member: "I joined with this code" Errors the app turns into words: referral_not_found, referral_own_code, referral_already_used, referral_too_late. |
+| Notes from the SQL | 5. Referrals: calls instead of a free job |
 
 #### `call_to_ask_about`
 
@@ -320,6 +320,25 @@ returns void
 | Runs as | owner (security definer); checks the caller itself |
 | Defined in | 5800 (latest `5800`) |
 | Called from | `src/lib/queries.ts` → `closeJobPost` |
+
+#### `community_people`
+
+```sql
+community_people(p_query text default null,
+    p_district text default null,
+    p_kind text default null,
+    p_limit integer default 30,
+    p_offset integer default 0)
+returns table ( id uuid, full_name text, avatar_url text, district text, municipality text, offers_work boolean, is_verified boolean, staff_role text, skill_verified boolean, skills jsonb, is_friend boolean )
+```
+
+| | |
+|---|---|
+| Who can call | signed in |
+| Runs as | owner (security definer); checks the caller itself |
+| Defined in | 8900 (latest `8900`) |
+| Called from | `src/lib/queries.ts` → `listCommunity` |
+| Notes from the SQL | The Duleko community: everyone, for members only |
 
 #### `count_new_investor_interests`
 
@@ -412,36 +431,6 @@ returns table (kind text, lat double precision, lng double precision, is_shop bo
 | Called from | `src/lib/queries.ts` → `engagementPlaces` |
 | Notes from the SQL | 4 + 5. Exact places inside a job, for the two people in it: 'job' the post's exact pin, if the request came from a post - while it is waiting, accepted or confirmed 'person' the other person's saved place - once accepted, until done |
 
-#### `fee_account`
-
-```sql
-fee_account(p_worker uuid default null)
-returns jsonb
-```
-
-| | |
-|---|---|
-| Who can call | signed in |
-| Runs as | owner (security definer); checks the caller itself |
-| Defined in | 5600 (latest `5600`) |
-| Called from | `src/lib/queries.ts` → `getFeeAccount` |
-| Notes from the SQL | A member's own fees (no argument), or any worker's for staff. |
-
-#### `fee_overview`
-
-```sql
-fee_overview()
-returns jsonb
-```
-
-| | |
-|---|---|
-| Who can call | signed in |
-| Runs as | owner (security definer); checks the caller itself |
-| Defined in | 5600 (latest `5600`) |
-| Called from | `src/lib/queries.ts` → `getFeeOverview` |
-| Notes from the SQL | Staff: totals, and every worker with fees, most owed first. |
-
 #### `log_call`
 
 ```sql
@@ -453,7 +442,7 @@ returns uuid
 |---|---|
 | Who can call | signed in |
 | Runs as | owner (security definer); checks the caller itself |
-| Defined in | 6800 (latest `6800`) |
+| Defined in | 6800 → 9000 (latest `9000`) |
 | Called from | `src/lib/queries.ts` → `logCall` |
 | Notes from the SQL | log_call: a tap on Call. Returns the call's id. |
 
@@ -489,7 +478,7 @@ returns table ( lat double precision, lng double precision, people integer, dist
 |---|---|
 | Who can call | everyone |
 | Runs as | owner (security definer); checks the caller itself |
-| Defined in | 6100 → 6200 (latest `6200`) |
+| Defined in | 6100 → 6200 → 8900 (latest `8900`) |
 | Called from | `src/lib/queries.ts` → `mapAreaCounts` |
 | Notes from the SQL | 1. What guests see instead: a count per ~5 km square, at its middle, named after the municipality (or district) most of those people are in. |
 
@@ -509,7 +498,7 @@ returns table ( id uuid, full_name text, avatar_url text, rating numeric, rating
 |---|---|
 | Who can call | signed in |
 | Runs as | owner (security definer); checks the caller itself |
-| Defined in | 5900 → 6100 → 8300 (latest `8300`) |
+| Defined in | 5900 → 6100 → 8300 → 8900 (latest `8900`) |
 | Called from | `src/lib/queries.ts` → `mapPeople` |
 | Notes from the SQL | 1. The map's people - members only. `exact` now means "a shop". |
 
@@ -618,6 +607,36 @@ returns int
 | Defined in | 8100 (latest `8100`) |
 | Called from | `src/lib/account-auth.ts` → `phonePinLength` |
 | Notes from the SQL | How many PIN boxes to show for a number on the sign-in screen. Says no more than phone_account_exists already does. |
+
+#### `plan_account`
+
+```sql
+plan_account(p_profile uuid default null)
+returns jsonb
+```
+
+| | |
+|---|---|
+| Who can call | signed in |
+| Runs as | owner (security definer); checks the caller itself |
+| Defined in | 9000 (latest `9000`) |
+| Called from | `src/lib/queries.ts` → `getPlanAccount` |
+| Notes from the SQL | A member's own plan (no argument), or anyone's for staff. |
+
+#### `plan_of`
+
+```sql
+plan_of(p uuid)
+returns text
+```
+
+| | |
+|---|---|
+| Who can call | everyone |
+| Runs as | owner (security definer); checks the caller itself |
+| Defined in | 9000 (latest `9000`) |
+| Called from | `src/lib/queries.ts` → `getPlanOf` |
+| Notes from the SQL | 'free', 'standard' or 'premium'. Anyone may ask: the plan shows as a badge, and Premium is listed first. |
 
 #### `public_activity_stats`
 
@@ -746,15 +765,16 @@ search_workers(p_skill text default null,
     p_lat double precision default null,
     p_lng double precision default null,
     p_near_province text default null,
-    p_near_district text default null)
-returns table ( id uuid, full_name text, about text, avatar_url text, province text, district text, municipality text, ward integer, locality text, is_available boolean, rating numeric, rating_count integer, skills jsonb, free_on_day boolean, match_score integer, distance_km numeric, is_verified boolean, staff_role text, skill_verified boolean )
+    p_near_district text default null,
+    p_plan text default null)
+returns table ( id uuid, full_name text, about text, avatar_url text, province text, district text, municipality text, ward integer, locality text, is_available boolean, rating numeric, rating_count integer, skills jsonb, free_on_day boolean, match_score integer, distance_km numeric, is_verified boolean, staff_role text, skill_verified boolean, plan text )
 ```
 
 | | |
 |---|---|
 | Who can call | everyone |
 | Runs as | the caller, under RLS |
-| Defined in | 0300 → 1100 → 3500 → 5900 → 6100 → 6500 → 8300 (latest `8300`) |
+| Defined in | 0300 → 1100 → 3500 → 5900 → 6100 → 6500 → 8300 → 8900 → 9000 (latest `9000`) |
 | Called from | `src/lib/queries.ts` → `searchWorkers` |
 | Notes from the SQL | 1 + 3. search_workers: unchanged, except that distances (and "nearest") are for signed-in members only - a guest could otherwise work out the squares from a few distances - and come in whole kilometres. |
 
@@ -801,7 +821,7 @@ returns table (skill_id text, worker_count bigint)
 |---|---|
 | Who can call | everyone |
 | Runs as | the caller, under RLS |
-| Defined in | 0300 (latest `0300`) |
+| Defined in | 0300 → 8900 (latest `8900`) |
 | Called from | `src/lib/queries.ts` → `skillCounts` |
 | Notes from the SQL | Counts for the home screen: how many workers per skill nearby |
 
@@ -905,6 +925,38 @@ returns
 | Defined in | 8800 (latest `8800`) |
 | Called from | `src/lib/queries.ts` → `listStaffPinResets` |
 | Notes from the SQL | staff_pin_resets: the PIN resets screen p_view 'waiting' (staff requests not decided yet, oldest first) or 'all' (every reset, email ones too, newest first). Each row carries what the account really holds, to compare with the answers. |
+
+#### `staff_plan_overview`
+
+```sql
+staff_plan_overview()
+returns jsonb
+```
+
+| | |
+|---|---|
+| Who can call | signed in |
+| Runs as | owner (security definer); checks the caller itself |
+| Defined in | 9000 (latest `9000`) |
+| Called from | `src/lib/queries.ts` → `getStaffPlanOverview` |
+| Notes from the SQL | Staff: how many on each plan, the paid ones, and payments waiting. |
+
+#### `staff_set_plan`
+
+```sql
+staff_set_plan(p_profile uuid,
+    p_plan text,
+    p_note text default null)
+returns jsonb
+```
+
+| | |
+|---|---|
+| Who can call | signed in |
+| Runs as | owner (security definer); checks the caller itself |
+| Defined in | 9000 (latest `9000`) |
+| Called from | `src/lib/queries.ts` → `staffSetPlan` |
+| Notes from the SQL | Admins: give someone a plan (they paid in cash, say), or end it |
 
 #### `submit_investor_interest`
 
@@ -1029,25 +1081,31 @@ leaks, but a new function that reads other people's data must be revoked or chec
 | `auto_confirm_call_deals` | `()` → `integer` | server only | 6800 | After 7 days without an answer from the worker, a deal counts. Run hourly by pg_cron (below); safe to run any time. |
 | `bank_name_of` | `(code text)` → `text` | open by default | 5700 | The names recorded with a fee payment, now covering the development banks. |
 | `bs_period_of` | `(d date)` → `text` | open by default | 5600 | The BS month ('2083-08') an AD day falls in. |
+| `call_allowance_allows` | `(p_caller uuid, p_target uuid)` → `boolean` | server only | 9000 | Whether the allowance lets this caller through: exempt, unlimited, already counted this year, or calls left. |
+| `call_is_exempt` | `(p_caller uuid, p_target uuid)` → `boolean` | server only | 9000 | 4. Direct calls Calls that never count against (or wait on) a worker's allowance. |
 | `can_call` | `(target uuid)` → `boolean` | open by default | 8700 |  |
+| `can_call_now` | `(target uuid)` → `boolean` | signed in | 9000 | can_call (8700) is "may this person call me" - the owner's choice. can_call_now adds the allowance: it decides who gets the number. |
 | `can_chat_with` | `(target uuid)` → `boolean` | open by default | 3700 | Chat gate: anyone in welcome_senders can talk to everyone - same shape as the old is_official check, just table-driven so it supports more than one sender. |
 | `can_edit_payment_methods` | `(owner uuid)` → `boolean` | open by default | 5600 | Whose accounts the signed-in member may change: their own, and an admin's Duleko ones. |
-| `can_see_payment_methods` | `(target uuid)` → `boolean` | open by default | 5600 | Whether the signed-in member may see `target`'s payment details. |
+| `can_see_payment_methods` | `(target uuid)` → `boolean` | open by default | 9000 | Whether the signed-in member may see `target`'s payment details. |
 | `can_view_contact` | `(target uuid)` → `boolean` | open by default | 2600 | Duleko MVP :: 1500 :: Friends can see contact + chat too can_view_contact gates both profile_contacts (the Call button) and messages (the Chat button) - it originally only allowed this once a work_engagement existed bet… |
 | `can_write_payment_file` | `(object_name text)` → `boolean` | open by default | 5600 |  |
 | `cert_reason_text` | `(code text, lang text)` → `text` | open by default | 8300 | A rejection reason as one sentence, in English or Nepali. |
 | `claim_marketing_contact_syncs` | `(batch_size integer default 40)` → `table ( id uuid, profile_id uuid, email text, full_name tex…` | service_role | 3400 | Claim: same skip-locked pattern as claim_notification_deliveries, so two overlapping cron runs can never double-submit the same contact. Joins to auth.users/profiles here rather than at enqueue time, so a name or profil… |
 | `claim_notification_deliveries` | `(batch_size integer default 40)` → `setof public.notification_deliveries` | service_role | 2500 | Claim: the edge function calls this instead of selecting directly, so two overlapping runs can never send the same message twice. |
+| `current_plan_row` | `(p uuid)` → `public.worker_plans` | server only | 9000 | The plan row in force now, if any. |
 | `current_profile_id` | `()` → `uuid` | everyone | 0100 | Identity helpers (SECURITY DEFINER so RLS policies never recurse) |
 | `current_staff_role` | `()` → `text` | open by default | 3500 | Identity helpers (SECURITY DEFINER so RLS policies never recurse) - same pattern as current_profile_id()/is_blocked() in 0002. |
 | `decline_other_job_offers` | `(post public.job_posts, keep uuid, chosen boolean)` → `void` | server only | 7000 | The poster chooses an offer, or closes the post Tell everyone whose offer is still waiting that the post is settled. |
 | `deliver_welcome` | `(p_profile_id uuid)` → `void` | server only | 7000 | 2. The welcome: one alert (and its email), no chats |
 | `district_label` | `(district text, lang text)` → `text` | open by default | 7100 |  |
 | `duleko_fee_for` | `(price numeric)` → `integer` | open by default | 5600 | Duleko's fee on a job's agreed price, in whole rupees. Kept in step with feeFor() in src/lib/fees.ts, which only estimates it for display. |
+| `fee_account` | `(p_worker uuid default null)` → `jsonb` | signed in | 5600 | A member's own fees (no argument), or any worker's for staff. |
 | `fee_due_on` | `(p_period text)` → `date` | open by default | 5600 | A month's fees are due by the 15th of the month after: Kartik's by 15 Mangsir. |
+| `fee_overview` | `()` → `jsonb` | signed in | 5600 | Staff: totals, and every worker with fees, most owed first. |
 | `fee_rules` | `()` → `jsonb` | open by default | 5600 | The rule as the app shows it. |
 | `fee_start_date` | `()` → `date` | open by default | 5600 |  |
-| `fee_summary_for` | `(p_worker uuid)` → `jsonb` | server only | 7900 | Where a worker stands From their fees per month and their payments: periods each month with jobs, newest first: what it came to, how much is paid, and whether it is open (this month), due, overdue or paid charged every… |
+| `fee_summary_for` | `(p_worker uuid)` → `jsonb` | server only | 9000 | Where a worker stands From their fees per month and their payments: periods each month with jobs, newest first: what it came to, how much is paid, and whether it is open (this month), due, overdue or paid charged every… |
 | `fee_welcome_jobs` | `()` → `integer` | open by default | 5600 |  |
 | `free_jobs_for` | `(p_worker uuid)` → `integer` | server only | 7900 | A worker's free jobs: the welcome jobs + one per referral either way |
 | `is_admin_or_above` | `()` → `boolean` | open by default | 3500 |  |
@@ -1070,15 +1128,25 @@ leaks, but a new function that reads other people's data must be revoked or chec
 | `phone_used_by_other` | `(p_phone text, p_user uuid)` → `boolean` | service_role | 8100 | Someone other than p_user already has this number (any of the three places). |
 | `pin_reset_account_busy` | `(p_profile uuid)` → `boolean` | service_role | 8800 | Anything on this account worth taking over: a job, a chat, a call or a post. |
 | `pin_reset_alert` | `(p_request uuid, p_event text)` → `void` | service_role | 8800 | p_event 'asked': a staff request was sent - warn the owner, tell staff. p_event 'done': the PIN was reset - tell the owner. |
+| `plan_bonus_calls` | `(p uuid)` → `integer` | server only | 9000 | Extra calls from referrals made in this plan year (either side). |
+| `plan_call_limit` | `(p uuid)` → `integer` | server only | 9000 | This plan year's call allowance with the referral bonus; null = unlimited. |
+| `plan_calls_used` | `(p uuid)` → `integer` | server only | 9000 | Different people whose calls counted this plan year. |
+| `plan_name` | `(p_plan text, p_lang text)` → `text` | open by default | 9000 | Plan names for alert text. |
+| `plan_summary_for` | `(p uuid)` → `jsonb` | server only | 9000 | Where a member stands |
+| `plan_window_start` | `(p uuid)` → `timestamptz` | server only | 9000 | Where this person's plan year began: a paid plan's start; on Free the last 12 months, but not before plans began or a paid plan ended. |
+| `plans_started_at` | `()` → `timestamptz` | open by default | 9000 |  |
 | `post_call_deal_review` | `(deal public.call_deals)` → `void` | server only | 6800 | A deal that counts posts its waiting rating as a review (once). |
 | `public_point` | `(target uuid)` → `table (lat double precision, lng double precision, exact bo…` | server only | 6100 | 2 + 3 + 4. Where a person shows to others: a shop at its spot, anyone else in their ~1 km square. No age limit: the point is a chosen place. |
 | `record_post_moderation` | `(post public.job_posts, p_action text, p_reason text, p_after jsonb, p_link boolean)` → `void` | server only | 7400 | 7200's alert, now naming the right kind of post. |
+| `referral_bonus_calls` | `()` → `integer` | open by default | 9000 |  |
 | `requeue_stuck_contact_syncs` | `()` → `void` | service_role | 3400 | Anything stuck in 'sending' for over 10 minutes means the function died mid-flight; put it back in the queue (or bury it after 3 tries). |
 | `requeue_stuck_deliveries` | `()` → `void` | service_role | 2500 | Anything stuck in 'sending' for over 10 minutes means the function died mid-flight; put it back in the queue (or bury it after 3 tries). |
 | `round_down_nicely` | `(n numeric)` → `numeric` | open by default | 6900 | Everyone: rounded down, and only while switched on (else null). |
+| `send_plan_reminders` | `()` → `void` | server only | 9000 | Daily: "your plan ends in 7 days", and "your plan ended" - unless the next year is already paid for. |
 | `send_sms_hook` | `(event jsonb)` → `jsonb` | supabase_auth_admin | 6000 | The "Send SMS" auth hook: no SMS provider yet, so it refuses politely. |
 | `snap_coord` | `(v double precision)` → `double precision` | open by default | 5900 | Snapping: the middle of a ~330 m x ~300 m cell. The same point always lands in the same cell, so asking again never narrows it down. |
 | `staff_lock_post` | `(p_job_post_id uuid)` → `public.job_posts` | server only | 7400 | Staff only, either kind of post; locks the post for the change. |
+| `start_worker_plan` | `(p_profile uuid, p_plan text, p_source text, p_payment uuid default null, p_note text default null, p_by uuid default nu…)` → `uuid` | server only | 9000 | Starts a year of `p_plan`. The same plan already running is renewed (the new year starts when the current one ends); a different plan replaces it from now. Returns the new row's id. |
 | `text_has_phone_number` | `(body text)` → `boolean` | open by default | 4300 | Phone numbers in chat: 9+ digits in one run (spaces, dashes, dots, brackets allowed between them, Nepali digits counted). Welcome senders are exempt. |
 | `text_rule_violation` | `(p_text text)` → `text` | open by default | 8200 |  |
 | `unread_badge_count` | `(p_profile uuid)` → `integer` | server only | 5300 |  |
@@ -1145,7 +1213,6 @@ argument names differ), `PGRST205` (table not found), `42501` (permission denied
 | Text | `TEXT_HAS_PHONE`, `TEXT_HAS_EMOJI` | Hint carries the column |
 | | `PHONE_NUMBER_NOT_ALLOWED` | A phone number in a chat message |
 | Work | `Invalid status change: <from> -> <to>` | A transition the guard doesn't allow |
-| | `FEES_OVERDUE` | Can't accept new work until fees are paid |
 | Job board | `JOB_NOT_FOUND`, `JOB_NOT_OPEN`, `JOB_EXPIRED`, `JOB_DATE_PAST` | Post state or date |
 | | `JOB_OWN_POST` | Offering on your own post |
 | | `JOB_NOT_HIRING`, `JOB_NOT_SERVICE` | Wrong kind of post for the action |
@@ -1161,7 +1228,9 @@ argument names differ), `PGRST205` (table not found), `42501` (permission denied
 | Certificates | `CERT_LIMIT` | Already 5 |
 | | `CERT_SKILL_REQUIRED`, `CERT_SKILL_NOT_LISTED` | Skill missing / not on the profile |
 | | `CERT_NOT_FOUND`, `CERT_ALREADY_REVIEWED`, `CERT_REASON_REQUIRED`, `CERT_BAD_REASON` | Staff review |
-| Fees | `FEE_ACCOUNT_REQUIRED`, `FEE_NOTHING_TO_PAY`, `FEE_PAYMENT_TOO_MUCH` | Recording a payment |
+| Plans | `PLAN_NOT_FOR_SALE`, `PLAN_PAYMENT_WAITING`, `FEE_ACCOUNT_REQUIRED` | Sending a plan payment |
+| | `ADMIN_ONLY` | Changing a plan without being an admin |
+| Old fee | `FEE_NOTHING_TO_PAY` | Old app builds trying to pay a fee after it ended |
 | | `PAYMENT_METHOD_LIMIT` | Already 5 payment methods |
 | Investors | `INVESTOR_INCOMPLETE`, `INVESTOR_BAD_EMAIL`, `INVESTOR_BAD_PHONE`, `INVESTOR_TOO_MANY` | Form checks and daily limits |
 

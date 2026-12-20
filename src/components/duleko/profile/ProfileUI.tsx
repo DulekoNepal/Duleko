@@ -15,11 +15,12 @@ import {
 import { SkillTile } from "@/components/duleko/SkillIcon";
 import { VerifiedBadge, verificationTier, type VerificationTier } from "@/components/duleko/VerifiedBadge";
 import { DulekoCover } from "./DulekoCover";
+import { PlanBadge } from "@/components/duleko/payments/PlanBadge";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { PhotoLightbox } from "@/components/ui/photo-lightbox";
 import { useI18n } from "@/lib/i18n";
-import type { AvailabilityDay, Certificate, Profile, Skill, UserSkillDetail } from "@/lib/types";
+import type { AvailabilityDay, Certificate, PlanId, Profile, Skill, UserSkillDetail } from "@/lib/types";
 import { cn, formatDate, formatMoney, formatNumber, locationShort, skillName } from "@/lib/utils";
 
 /**
@@ -151,7 +152,10 @@ export function HeroTopRow({
 /** Name and badge, headline, then where they are and when they joined. */
 export function HeroIdentity({
   person,
+  plan,
 }: {
+  /** Their paid plan, shown as a badge after the name (9000). */
+  plan?: PlanId | null;
   person: Pick<
     Profile,
     | "full_name"
@@ -180,6 +184,7 @@ export function HeroIdentity({
           skillVerified={person.verified_skill_ids.length > 0}
           size={22}
         />
+        <PlanBadge plan={plan} className="text-[11px]" />
       </h2>
       {person.bio && <p className="mt-1 text-[15px] leading-snug text-slate-700">{person.bio}</p>}
       <ul className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-slate-500">

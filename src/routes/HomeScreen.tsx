@@ -20,7 +20,8 @@ import {
 } from "lucide-react";
 import { EmergencyContactsSection } from "@/components/duleko/EmergencyContacts";
 import { AppHeader, PageContainer } from "@/components/duleko/Layout";
-import { FeeReminder } from "@/components/duleko/payments/FeeReminder";
+import { PlanBadge } from "@/components/duleko/payments/PlanBadge";
+import { PlanNudge } from "@/components/duleko/payments/PlanNudge";
 import { CallDealsToConfirm } from "@/components/duleko/calls/CallDealParts";
 import { NoticeRow } from "@/components/duleko/NoticeParts";
 import {
@@ -209,7 +210,7 @@ export function HomeScreen() {
             />
           )}
           {profile && <CallDealsToConfirm className="animate-in-up" />}
-          {profile && <FeeReminder className="animate-in-up" />}
+          {profile && <PlanNudge className="animate-in-up" />}
           {profile && <ProfileProgress profile={profile} />}
         </div>
 
@@ -218,6 +219,11 @@ export function HomeScreen() {
             map and work requests run the full width below them. */}
         <div className="grid gap-5 md:gap-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start lg:gap-x-7">
           <HomeSkills />
+
+          {/* Premium members (9000): featured above the verified row, only when there are any. */}
+          <div className="min-w-0 empty:hidden lg:col-span-2">
+            <NearbyPeople area={area} where={where} featured />
+          </div>
 
           <div className="min-w-0 lg:col-span-2">
             <NearbyPeople area={area} where={where} />
@@ -767,7 +773,11 @@ const NEARBY_COUNT = 10;
 const VERIFIED_PAGE_SIZE = 30;
 const VERIFIED_MAX_PAGES = 4;
 
-function NearbyPeople({ area, where }: { area: string | null; where: string }) {
+/**
+ * A row of people on Home: verified people nearby, or - `featured` - the
+ * Premium members in this area (9000), which hides itself when there are none.
+ */
+function NearbyPeople({ area, where, featured = false }: { area: string | null; where: string; featured?: boolean }) {
   const { t, lang } = useI18n();
   const { profile } = useSession();
   const { requestSignIn } = useGuestMode();
@@ -784,8 +794,19 @@ function NearbyPeople({ area, where }: { area: string | null; where: string }) {
   // search_workers can't filter on that, so read it a page at a time
   // until there are enough of them or no one is left.
   const people = useQuery({
-    queryKey: ["workers", "home", "verified", area, lat, lng],
+    queryKey: ["workers", "home", featured ? "featured" : "verified", area, lat, lng],
     queryFn: async () => {
+      if (featured) {
+        return searchWorkers({
+          plan: "premium",
+          district: area,
+          day: todayKey(),
+          sort: "relevance",
+          limit: NEARBY_COUNT,
+          lat,
+          lng,
+        });
+      }
       const found: WorkerCardData[] = [];
       for (let page = 0; page < VERIFIED_MAX_PAGES && found.length < NEARBY_COUNT; page++) {
         const batch = await searchWorkers({
@@ -840,11 +861,14 @@ function NearbyPeople({ area, where }: { area: string | null; where: string }) {
   const arrowClass =
     "hidden h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-surface text-slate-700 shadow-sm transition-colors hover:bg-slate-50 disabled:pointer-events-none disabled:opacity-40 md:inline-flex";
 
+  // The featured row only appears once there is someone in it.
+  if (featured && items.length === 0) return null;
+
   return (
     <HomeSection
-      title={t("homeNearbyTitle")}
-      subtitle={`${t("homeNearbyVerified")} · ${where}`}
-      delay={60}
+      title={t(featured ? "homeFeaturedTitle" : "homeNearbyTitle")}
+      subtitle={`${t(featured ? "homeFeaturedHint" : "homeNearbyVerified")} · ${where}`}
+      delay={featured ? 45 : 60}
       action={
         <>
           {!(edges.start && edges.end) && (
@@ -857,7 +881,7 @@ function NearbyPeople({ area, where }: { area: string | null; where: string }) {
               </button>
             </>
           )}
-          <SeeAll to="/search" search={{ district: area ?? undefined, available: true }} />
+          {!featured && <SeeAll to="/search" search={{ district: area ?? undefined, available: true }} />}
         </>
       }
     >
@@ -986,6 +1010,7 @@ function PersonCard({
           <span className={cn("h-1.5 w-1.5 rounded-full", available ? "bg-brand-500" : "bg-slate-400")} aria-hidden />
           {available ? t("availableShort") : t("busyShort")}
         </span>
+        <PlanBadge plan={worker.plan} className="absolute right-2 top-2 shadow-sm" />
       </span>
 
       <span className="flex flex-1 flex-col p-2.5">

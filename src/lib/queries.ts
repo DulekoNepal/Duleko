@@ -18,9 +18,6 @@ import type {
   CallPermission,
   CommunityPerson,
   CallToAsk,
-  FeeAccount,
-  FeeCharge,
-  FeeOverview,
   FeePayment,
   Friendship,
   JobOffer,
@@ -35,8 +32,13 @@ import type {
   MessageReaction,
   Notice,
   NotificationPrefs,
+  PaidPlanId,
   PaymentMethod,
   PaymentMethodDraft,
+  PlanAccount,
+  PlanId,
+  PlanPayment,
+  PlanPrice,
   Profile,
   RepliedMessage,
   ReportReason,
@@ -44,6 +46,7 @@ import type {
   ReportWithParties,
   Review,
   Skill,
+  StaffPlanOverview,
   StaffRole,
   UserSkillDetail,
   WorkerCardData,
@@ -347,6 +350,8 @@ export interface SearchParams {
   /** Orders "nearest" for anyone without a distance: this district, then province (6500). */
   nearDistrict?: string | null;
   nearProvince?: string | null;
+  /** Only people on this plan - Home's featured row (9000). */
+  plan?: PlanId | null;
 }
 
 export const SEARCH_PAGE = 24;
@@ -376,6 +381,9 @@ export async function searchWorkers(params: SearchParams): Promise<WorkerCardDat
     p_lng: params.lng == null ? null : areaCoord(params.lng),
     p_near_province: params.nearProvince ?? null,
     p_near_district: params.nearDistrict ?? null,
+    // Sent only when asked for, so a search still works on a database
+    // without migration 9000.
+    ...(params.plan ? { p_plan: params.plan } : {}),
   });
   if (error) throw error;
   return (data ?? []) as WorkerCardData[];
@@ -2443,7 +2451,6 @@ export async function deletePaymentMethod(method: PaymentMethod): Promise<Paymen
   return listPaymentMethods(method.profile_id);
 }
 
-/** Where a worker stands with Duleko's fees: their own (no id), or anyone's for staff. */
 /** My referral code, how many joined with it, and who invited me (7900). */
 export interface MyReferral {
   code: string | null;
@@ -2459,109 +2466,17 @@ export async function getMyReferral(): Promise<MyReferral> {
   return data as MyReferral;
 }
 
-/** "I joined with this code": a free job for me and for them. Returns their name. */
+/** "I joined with this code": 5 more direct calls for me and for them (9000). Returns their name. */
 export async function applyReferral(code: string): Promise<{ referrer_name: string }> {
   const { data, error } = await supabase.rpc("apply_referral", { p_code: code });
   if (error) throw error;
   return data as { referrer_name: string };
 }
 
-export async function getFeeAccount(workerId?: string): Promise<FeeAccount> {
-  const { data, error } = await supabase.rpc("fee_account", workerId ? { p_worker: workerId } : {});
-  if (error) throw error;
-  return data as FeeAccount;
-}
-
-const FEE_CHARGE_COLUMNS =
-  "id,engagement_id,worker_profile_id,job_title,price,amount,welcome,completed_on,period,created_at";
-
-/** numeric comes back from PostgREST as a string or a number; always a number here. */
-function mapCharge(row: unknown): FeeCharge {
-  const c = row as FeeCharge;
-  return { ...c, price: Number(c.price) };
-}
-
-export async function listFeeCharges(workerId: string): Promise<FeeCharge[]> {
-  const { data, error } = await supabase
-    .from("fee_charges")
-    .select(FEE_CHARGE_COLUMNS)
-    .eq("worker_profile_id", workerId)
-    .order("completed_on", { ascending: false })
-    .order("created_at", { ascending: false })
-    .limit(200);
-  if (error) throw error;
-  return (data ?? []).map(mapCharge);
-}
-
-/** Duleko's fee on one job, once it is completed - null when it carries none. */
-export async function getFeeForJob(engagementId: string): Promise<FeeCharge | null> {
-  const { data, error } = await supabase
-    .from("fee_charges")
-    .select(FEE_CHARGE_COLUMNS)
-    .eq("engagement_id", engagementId)
-    .maybeSingle();
-  if (error) throw error;
-  return data ? mapCharge(data) : null;
-}
-
+// Fee payments sent before the fee ended (5600) - staff still check the
+// ones that were waiting when it did (9000).
 const FEE_PAYMENT_COLUMNS =
   "id,worker_profile_id,amount,method,paid_to_id,paid_to_label,transaction_id,proof_url,note,status,rejection_reason,reviewed_at,created_at";
-
-export async function listFeePayments(workerId: string): Promise<FeePayment[]> {
-  return unwrap(
-    await supabase
-      .from("fee_payments")
-      .select(FEE_PAYMENT_COLUMNS)
-      .eq("worker_profile_id", workerId)
-      .order("created_at", { ascending: false })
-      .limit(100),
-  );
-}
-
-export interface FeePaymentInput {
-  amount: number;
-  method: FeePayment["method"];
-  paid_to_id: string | null;
-  transaction_id: string | null;
-  note: string | null;
-}
-
-/** A worker saying they paid Duleko. It waits for an admin to confirm it. */
-export async function recordFeePayment(
-  userId: string,
-  workerId: string,
-  input: FeePaymentInput,
-  proof: File | null,
-): Promise<void> {
-  const proof_url = proof ? await uploadPaymentImage(userId, proof, "proof") : null;
-  const { error } = await supabase.from("fee_payments").insert({
-    worker_profile_id: workerId,
-    amount: input.amount,
-    method: input.method,
-    paid_to_id: input.method === "cash" ? null : input.paid_to_id,
-    transaction_id: input.transaction_id?.trim() || null,
-    note: input.note?.trim() || null,
-    proof_url,
-  });
-  if (error) {
-    if (proof_url) await removePaymentImage(proof_url);
-    throw error;
-  }
-}
-
-/** Takes back a payment recorded by mistake, while it still waits to be checked. */
-export async function withdrawFeePayment(payment: FeePayment): Promise<void> {
-  const { error } = await supabase.from("fee_payments").delete().eq("id", payment.id);
-  if (error) throw error;
-  await removePaymentImage(payment.proof_url);
-}
-
-/** Staff: totals and every worker with fees. */
-export async function getFeeOverview(): Promise<FeeOverview> {
-  const { data, error } = await supabase.rpc("fee_overview");
-  if (error) throw error;
-  return data as FeeOverview;
-}
 
 type FeePaymentRow = Omit<FeePayment, "worker"> & {
   worker: NonNullable<FeePayment["worker"]> | NonNullable<FeePayment["worker"]>[] | null;
@@ -2591,6 +2506,136 @@ export async function reviewFeePayment(id: string, accept: boolean, reason?: str
   if (error) throw error;
   // RLS turns a moderator's attempt into "nothing updated" rather than an error.
   if (!data?.length) throw new Error("ADMIN_ONLY");
+}
+
+// ---------------------------------------------------------------------
+// Worker plans (9000_worker_plans.sql) - they replaced the fee. Workers
+// pay into one of Duleko's accounts and send the payment; an admin
+// confirms it, which starts the plan. Admins can also set a plan directly.
+// ---------------------------------------------------------------------
+
+/** The three plans, cheapest first. Anyone may read them. */
+export async function listPlanPrices(): Promise<PlanPrice[]> {
+  const { data, error } = await supabase
+    .from("plan_prices")
+    .select("plan,price,calls_per_year,sort_order")
+    .order("sort_order", { ascending: true });
+  if (error) throw error;
+  return (data ?? []) as PlanPrice[];
+}
+
+/** Anyone's plan, for the badge on their profile. */
+export async function getPlanOf(profileId: string): Promise<PlanId> {
+  const { data, error } = await supabase.rpc("plan_of", { p: profileId });
+  if (error) throw error;
+  return (data as PlanId | null) ?? "free";
+}
+
+/** Where a member stands: their own (no id), or anyone's for staff. */
+export async function getPlanAccount(profileId?: string): Promise<PlanAccount> {
+  const { data, error } = await supabase.rpc("plan_account", profileId ? { p_profile: profileId } : {});
+  if (error) throw error;
+  return data as PlanAccount;
+}
+
+const PLAN_PAYMENT_COLUMNS =
+  "id,profile_id,plan,amount,method,paid_to_id,paid_to_label,transaction_id,proof_url,note,status,rejection_reason,reviewed_at,created_at";
+
+export async function listPlanPayments(profileId: string): Promise<PlanPayment[]> {
+  return unwrap(
+    await supabase
+      .from("plan_payments")
+      .select(PLAN_PAYMENT_COLUMNS)
+      .eq("profile_id", profileId)
+      .order("created_at", { ascending: false })
+      .limit(50),
+  );
+}
+
+export interface PlanPaymentInput {
+  plan: PaidPlanId;
+  method: PlanPayment["method"];
+  paid_to_id: string | null;
+  transaction_id: string | null;
+  note: string | null;
+}
+
+/** A worker saying they paid for a plan. The database sets the amount; an admin confirms it. */
+export async function sendPlanPayment(
+  userId: string,
+  profileId: string,
+  input: PlanPaymentInput,
+  proof: File | null,
+): Promise<void> {
+  const proof_url = proof ? await uploadPaymentImage(userId, proof, "proof") : null;
+  const { error } = await supabase.from("plan_payments").insert({
+    profile_id: profileId,
+    plan: input.plan,
+    // Replaced by the plan's price in the database.
+    amount: 0,
+    method: input.method,
+    paid_to_id: input.method === "cash" ? null : input.paid_to_id,
+    transaction_id: input.transaction_id?.trim() || null,
+    note: input.note?.trim() || null,
+    proof_url,
+  });
+  if (error) {
+    if (proof_url) await removePaymentImage(proof_url);
+    throw error;
+  }
+}
+
+/** Takes back a payment sent by mistake, while it still waits to be checked. */
+export async function withdrawPlanPayment(payment: PlanPayment): Promise<void> {
+  const { error } = await supabase.from("plan_payments").delete().eq("id", payment.id);
+  if (error) throw error;
+  await removePaymentImage(payment.proof_url);
+}
+
+type PlanPaymentRow = Omit<PlanPayment, "member"> & {
+  member: NonNullable<PlanPayment["member"]> | NonNullable<PlanPayment["member"]>[] | null;
+};
+
+/** Staff: plan payments waiting to be checked, oldest first. */
+export async function listPlanPaymentsToCheck(): Promise<PlanPayment[]> {
+  const { data, error } = await supabase
+    .from("plan_payments")
+    .select(
+      PLAN_PAYMENT_COLUMNS + ",member:profiles!plan_payments_profile_id_fkey(id,full_name,avatar_url,member_no)",
+    )
+    .eq("status", "reported")
+    .order("created_at", { ascending: true });
+  if (error) throw error;
+  return ((data ?? []) as unknown as PlanPaymentRow[]).map((row) => ({ ...row, member: one(row.member) ?? undefined }));
+}
+
+/** Admins: the money arrived (confirm - the plan starts), or it didn't (reject, saying why). */
+export async function reviewPlanPayment(id: string, accept: boolean, reason?: string | null): Promise<void> {
+  const { data, error } = await supabase
+    .from("plan_payments")
+    .update(accept ? { status: "confirmed" } : { status: "rejected", rejection_reason: reason?.trim() || null })
+    .eq("id", id)
+    .select("id");
+  if (error) throw error;
+  if (!data?.length) throw new Error("ADMIN_ONLY");
+}
+
+/** Staff: plan counts, who is on a paid plan, what waits. */
+export async function getStaffPlanOverview(): Promise<StaffPlanOverview> {
+  const { data, error } = await supabase.rpc("staff_plan_overview");
+  if (error) throw error;
+  return data as StaffPlanOverview;
+}
+
+/** Admins: give someone a year of a plan (same plan again adds a year), or move them to Free. */
+export async function staffSetPlan(profileId: string, plan: PlanId, note?: string | null): Promise<PlanAccount> {
+  const { data, error } = await supabase.rpc("staff_set_plan", {
+    p_profile: profileId,
+    p_plan: plan,
+    p_note: note?.trim() || null,
+  });
+  if (error) throw error;
+  return data as PlanAccount;
 }
 
 // ---------------------------------------------------------------------

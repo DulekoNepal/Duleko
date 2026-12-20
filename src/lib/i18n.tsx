@@ -12,6 +12,7 @@ import { callStrings } from "./i18n-calls";
 import { referralStrings } from "./i18n-referral";
 import { investStrings } from "./i18n-invest";
 import { communityStrings } from "./i18n-community";
+import { planStrings } from "./i18n-plans";
 import { setActiveCalendar, storeCalendar, storedCalendar, type CalendarChoice } from "./bs-calendar";
 
 /**
@@ -1433,6 +1434,9 @@ const strings = {
   // ---- referral codes (see i18n-referral.ts) ---------------------------
   ...referralStrings,
   ...communityStrings,
+
+  // ---- worker plans (see i18n-plans.ts) -------------------------------
+  ...planStrings,
 
   // ---- the investor form and Investors screen (see i18n-invest.ts) -----
   ...investStrings,

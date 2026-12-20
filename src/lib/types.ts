@@ -126,6 +126,8 @@ export interface WorkerCardData {
   staff_role: StaffRole | null;
   /** Has a staff-checked certificate (8300). */
   skill_verified?: boolean;
+  /** Their plan (9000): a badge for Standard and Premium. */
+  plan?: PlanId;
 }
 
 /** One person in the Duleko community list (8900). */
@@ -258,6 +260,10 @@ export interface AppNotification {
     | "fee_payment"
     /** To admins: a worker recorded paying their fees. */
     | "fee_review"
+    /** To a member: their plan started, changed, ends soon or ended, or a plan payment wasn't found (9000). */
+    | "plan"
+    /** To admins: a member sent a plan payment to check (9000). */
+    | "plan_review"
     /** To workers nearby with the skill: a new job post. */
     | "job_post"
     /** To a poster: an offer on their post, new or changed. */
@@ -486,70 +492,6 @@ export interface PaymentMethodDraft {
   wallet_id: string | null;
 }
 
-export interface FeeTier {
-  /** The top of this band of the price; null for the last, open-ended one. */
-  up_to: number | null;
-  percent: number;
-}
-
-export interface FeeRules {
-  tiers: FeeTier[];
-  /** Fees apply to jobs requested on or after this day (YYYY-MM-DD). */
-  starts_on: string;
-  welcome_jobs: number;
-  /** A month's fees are due by this day of the next Nepali month. */
-  due_day: number;
-}
-
-export type FeePeriodStatus = "open" | "due" | "overdue" | "paid";
-
-/** One Nepali month's fees. */
-export interface FeePeriod {
-  /** "2083-08": BS year and month. */
-  period: string;
-  jobs: number;
-  amount: number;
-  paid: number;
-  left: number;
-  due_on: string;
-  status: FeePeriodStatus;
-}
-
-/** Where a worker stands - see fee_summary_for() in the migration. */
-export interface FeeAccount {
-  today: string;
-  current_period: string | null;
-  periods: FeePeriod[];
-  charged: number;
-  paid: number;
-  awaiting: number;
-  balance: number;
-  payable_now: number;
-  overdue: number;
-  due_on: string | null;
-  max_payment: number;
-  blocked: boolean;
-  welcome_left: number;
-  /** This worker's own free jobs: the welcome jobs plus referral bonuses (7900). */
-  free_jobs?: number;
-  referral_jobs?: number;
-  rules: FeeRules;
-}
-
-/** Duleko's fee on one completed job. */
-export interface FeeCharge {
-  id: string;
-  engagement_id: string | null;
-  worker_profile_id: string;
-  job_title: string;
-  price: number;
-  amount: number;
-  welcome: boolean;
-  completed_on: string;
-  period: string;
-  created_at: string;
-}
-
 export type FeePaymentStatus = "reported" | "confirmed" | "rejected";
 
 export interface FeePayment {
@@ -570,28 +512,81 @@ export interface FeePayment {
   worker?: Pick<Profile, "id" | "full_name" | "avatar_url" | "member_no">;
 }
 
-/** One worker's line in the staff overview. */
-export interface FeeWorkerLine {
+// ---------------------------------------------------------------------
+// Worker plans (9000) - they replaced Duleko's fee
+// ---------------------------------------------------------------------
+export type PlanId = "free" | "standard" | "premium";
+export type PaidPlanId = Exclude<PlanId, "free">;
+
+/** A plan's price and calls, as plan_prices holds them. */
+export interface PlanPrice {
+  plan: PlanId;
+  /** Rupees a year. */
+  price: number;
+  /** Different people who can call a year; null = unlimited. */
+  calls_per_year: number | null;
+  sort_order: number;
+}
+
+/** Where a member stands: plan_account(). */
+export interface PlanAccount {
+  plan: PlanId;
+  starts_at: string | null;
+  ends_at: string | null;
+  source: "payment" | "staff" | null;
+  /** A renewal already paid for, starting when this year ends. */
+  next: { plan: PaidPlanId; starts_at: string; ends_at: string } | null;
+  /** On Free after a paid plan: which one ended, and when. */
+  last_ended: { plan: PaidPlanId; ended_at: string } | null;
+  offers_work: boolean;
+  /** Where this plan year's calls are counted from. */
+  window_start: string;
+  /** This year's allowance with the referral bonus; null = unlimited. */
+  calls_limit: number | null;
+  calls_bonus: number;
+  calls_used: number;
+}
+
+export interface PlanPayment {
+  id: string;
+  profile_id: string;
+  plan: PaidPlanId;
+  amount: number;
+  method: PaymentKind | "cash";
+  paid_to_id: string | null;
+  paid_to_label: string | null;
+  transaction_id: string | null;
+  proof_url: string | null;
+  note: string | null;
+  status: FeePaymentStatus;
+  rejection_reason: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+  /** Staff lists only: who sent it. */
+  member?: Pick<Profile, "id" | "full_name" | "avatar_url" | "member_no">;
+}
+
+/** One member on a paid plan, in the staff overview. */
+export interface PlanMemberLine {
   profile_id: string;
   full_name: string;
   avatar_url: string | null;
   member_no: string;
-  charged: number;
-  paid: number;
-  awaiting: number;
-  balance: number;
-  overdue: number;
-  blocked: boolean;
-  due_on: string | null;
+  plan: PaidPlanId;
+  starts_at: string;
+  ends_at: string;
+  source: "payment" | "staff";
 }
 
-export interface FeeOverview {
-  charged: number;
-  paid: number;
-  awaiting: number;
-  balance: number;
-  overdue: number;
-  workers: FeeWorkerLine[];
+export interface StaffPlanOverview {
+  standard: number;
+  premium: number;
+  waiting: number;
+  /** Rupees from confirmed plan payments. */
+  received: number;
+  /** Fee payments sent before the fee ended, still to check. */
+  old_fee_payments: number;
+  members: PlanMemberLine[];
 }
 
 export type JobPostStatus = "open" | "assigned" | "closed";

@@ -6,6 +6,7 @@ import {
   Activity,
   CheckCircle2,
   ChevronRight,
+  Crown,
   Flag,
   Handshake,
   IdCard,
@@ -26,9 +27,8 @@ import {
   countNewInvestorInterests,
   countPinResetsWaiting,
   getActivityStats,
-  getFeeOverview,
+  getStaffPlanOverview,
   listOpenReports,
-  listPaymentsToCheck,
 } from "@/lib/queries";
 import { cn, formatMoney, formatNumber } from "@/lib/utils";
 import type { StaffRole } from "@/lib/types";
@@ -58,9 +58,9 @@ export function StaffTab() {
 
   const kyc = useQuery({ queryKey: ["kyc-queue-count"], queryFn: countKycQueue, enabled: isStaff });
   const reports = useQuery({ queryKey: ["open-reports"], queryFn: listOpenReports, enabled: isStaff });
-  const payments = useQuery({ queryKey: ["fee-payments-to-check"], queryFn: listPaymentsToCheck, enabled: isStaff });
   const stats = useQuery({ queryKey: ["activity-stats"], queryFn: getActivityStats, enabled: isStaff });
-  const fees = useQuery({ queryKey: ["fee-overview"], queryFn: getFeeOverview, enabled: isStaff });
+  // Worker plans (9000): payments waiting, and who is on a paid plan.
+  const plans = useQuery({ queryKey: ["staff-plan-overview"], queryFn: getStaffPlanOverview, enabled: isStaff });
   const investors = useQuery({ queryKey: ["investor-interests-new"], queryFn: countNewInvestorInterests, enabled: isStaff });
   const pinResets = useQuery({ queryKey: ["pin-resets-waiting"], queryFn: countPinResetsWaiting, enabled: isStaff });
 
@@ -76,7 +76,7 @@ export function StaffTab() {
     label: string;
     count: number | undefined;
     hint: string;
-    to: "/staff/verify" | "/moderation" | "/staff/fees" | "/staff/deals";
+    to: "/staff/verify" | "/moderation" | "/staff/plans" | "/staff/deals";
   }[] = [
     {
       key: "kyc",
@@ -97,10 +97,11 @@ export function StaffTab() {
     {
       key: "payments",
       icon: Wallet,
-      label: t("staffQueuePayments"),
-      count: payments.data?.length,
-      hint: t("staffQueuePaymentsHint"),
-      to: "/staff/fees",
+      label: t("staffQueuePlanPayments"),
+      // Plan payments, plus any fee payment sent before the fee ended.
+      count: plans.data ? plans.data.waiting + plans.data.old_fee_payments : undefined,
+      hint: t("staffQueuePlanPaymentsHint"),
+      to: "/staff/plans",
     },
     {
       key: "deals",
@@ -243,10 +244,10 @@ export function StaffTab() {
             );
           })}
           <StatTile
-            icon={Wallet}
-            label={t("staffFeesOverdue")}
-            value={fees.data ? formatMoney(fees.data.overdue, lang) : "…"}
-            onClick={() => navigate({ to: "/staff/fees" })}
+            icon={Crown}
+            label={t("staffPaidPlans")}
+            value={plans.data ? formatNumber(plans.data.standard + plans.data.premium, lang) : "…"}
+            onClick={() => navigate({ to: "/staff/plans" })}
           />
         </div>
         <div className="flex items-center justify-between gap-3 px-1 pt-1.5">
@@ -277,7 +278,13 @@ export function StaffTab() {
           to="/staff/pins"
           trailing={pinResets.data ? <CountChevron count={pinResets.data} /> : undefined}
         />
-        <ListRow icon={Wallet} title={t("staffFeesShortcut")} hint={t("staffFeesShortcutHint")} to="/staff/fees" />
+        <ListRow
+          icon={Wallet}
+          title={t("staffPlansTitle")}
+          hint={t("staffPlansShortcutHint")}
+          to="/staff/plans"
+          trailing={plans.data?.waiting ? <CountChevron count={plans.data.waiting} /> : undefined}
+        />
         <ListRow icon={Activity} title={t("activityShortcut")} hint={t("staffToolActivityHint")} to="/staff/activity" />
         <ListRow icon={Pin} title={t("noticeBoard")} hint={t("staffToolNoticesHint")} to="/notices" />
       </ListGroup>

@@ -86,6 +86,8 @@ Created in `0000` · RLS on · 4 policies
 | `call_permission` | text not null default 'everyone' | 4300 |
 | `member_no` | text | 4900 |
 | `referral_code` | text | 7900 |
+| `offers_work` | boolean not null default true | 8900 |
+| `setup_choices_at` | timestamptz | 8900 |
 
 Table rules: `constraint profiles_call_permission_check check (call_permission in ('everyone', 'friends', 'accepted_work'))`
 
@@ -292,7 +294,7 @@ Table rules: `constraint no_self_hire check (employer_profile_id <> worker_profi
 
 Policies: `engagements_read_party` (select, authenticated) · `engagements_update_party` (update, authenticated) · `engagements_insert_employer` (insert, authenticated)
 
-Triggers: `trg_engagements_touch` before update → `touch_updated_at()` · `trg_engagements_availability` after insert or update of status → `sync_availability()` · `trg_engagements_notify` after insert or update → `notify_on_engagement()` · `trg_engagements_guard` before update → `guard_engagement_transition()` · `trg_engagements_seed_bid` after insert → `seed_initial_bid()` · `trg_engagements_charge_fee` after update of status → `charge_fee_on_completion()` · `trg_engagements_freeze_price` before update → `freeze_agreed_price()` · `trg_engagements_fee_block` before update of status → `block_accept_when_fees_overdue()` · `trg_engagements_job_post` after update of status → `sync_job_post_from_engagement()` · `work_engagements_text_rules` before insert or update of title, details, location_text → `enforce_text_rules()`
+Triggers: `trg_engagements_touch` before update → `touch_updated_at()` · `trg_engagements_availability` after insert or update of status → `sync_availability()` · `trg_engagements_notify` after insert or update → `notify_on_engagement()` · `trg_engagements_guard` before update → `guard_engagement_transition()` · `trg_engagements_seed_bid` after insert → `seed_initial_bid()` · `trg_engagements_freeze_price` before update → `freeze_agreed_price()` · `trg_engagements_job_post` after update of status → `sync_job_post_from_engagement()` · `work_engagements_text_rules` before insert or update of title, details, location_text → `enforce_text_rules()`
 
 #### `bids`
 
@@ -430,6 +432,7 @@ Created in `6800` · RLS on · 1 policies
 | `outcome` | text check (outcome in ('deal', 'discussing', 'no', 'short')) | 6800 |
 | `answered_at` | timestamptz | 6800 |
 | `ask_again_at` | timestamptz | 6800 |
+| `counts_for_plan` | boolean not null default false | 9000 |
 
 Table rules: `constraint contact_calls_not_self check (caller_profile_id <> callee_profile_id)`
 
@@ -609,7 +612,7 @@ Created in `2500` · RLS on · 0 policies
 
 Table rules: `constraint notification_deliveries_status_check check (status in ('pending','sending','sent','failed','skipped'))`
 
-Triggers: `trg_notification_deliveries_notice` before insert → `decorate_notice_delivery()` · `trg_notification_deliveries_email_limit` before insert → `apply_email_daily_limit()` · `trg_notification_deliveries_job` before insert → `decorate_job_delivery()` · `trg_notification_deliveries_kyc` before insert → `decorate_kyc_delivery()` · `trg_notification_deliveries_profile` before insert → `decorate_profile_delivery()` · `trg_notification_deliveries_moderation` before insert → `decorate_moderation_delivery()` · `trg_notification_deliveries_deal_dispute` before insert → `decorate_deal_dispute_delivery()` · `trg_notification_deliveries_a_investor` before insert → `decorate_investor_delivery()` · `trg_notification_deliveries_pin_reset` before insert → `decorate_pin_reset_delivery()`
+Triggers: `trg_notification_deliveries_notice` before insert → `decorate_notice_delivery()` · `trg_notification_deliveries_email_limit` before insert → `apply_email_daily_limit()` · `trg_notification_deliveries_job` before insert → `decorate_job_delivery()` · `trg_notification_deliveries_kyc` before insert → `decorate_kyc_delivery()` · `trg_notification_deliveries_profile` before insert → `decorate_profile_delivery()` · `trg_notification_deliveries_moderation` before insert → `decorate_moderation_delivery()` · `trg_notification_deliveries_deal_dispute` before insert → `decorate_deal_dispute_delivery()` · `trg_notification_deliveries_a_investor` before insert → `decorate_investor_delivery()` · `trg_notification_deliveries_pin_reset` before insert → `decorate_pin_reset_delivery()` · `trg_notification_deliveries_plan` before insert → `decorate_plan_delivery()`
 
 #### `notification_prefs`
 
@@ -723,6 +726,9 @@ Created in `5600` · RLS on · 1 policies
 | `completed_on` | date not null | 5600 |
 | `period` | text not null | 5600 |
 | `created_at` | timestamptz not null default now() | 5600 |
+| `waived` | integer not null default 0 | 9000 |
+
+Table rules: `constraint fee_charges_waived_check check (waived >= 0 and waived <= amount)`
 
 Policies: `fee_charges_read` (select, authenticated)
 
@@ -934,6 +940,69 @@ Created in `8800` · RLS on · 0 policies
 | `used_at` | timestamptz | 8800 |
 | `cancelled_at` | timestamptz | 8800 |
 
+#### `plan_prices`
+
+Created in `9000` · RLS on · 1 policies
+
+| Column | Type and rules | Added in |
+|---|---|---|
+| `plan` | text primary key check (plan in ('free', 'standard', 'premium')) | 9000 |
+| `price` | integer not null check (price between 0 and 1000000) | 9000 |
+| `calls_per_year` | integer check (calls_per_year is null or calls_per_year between 0 and 100000) | 9000 |
+| `sort_order` | integer not null default 0 | 9000 |
+
+Policies: `plan_prices_read` (select, anon, authenticated)
+
+#### `plan_payments`
+
+Created in `9000` · RLS on · 4 policies
+
+| Column | Type and rules | Added in |
+|---|---|---|
+| `id` | uuid primary key default gen_random_uuid() | 9000 |
+| `profile_id` | uuid not null references public.profiles(id) on delete cascade | 9000 |
+| `plan` | text not null check (plan in ('standard', 'premium')) | 9000 |
+| `amount` | integer not null check (amount between 0 and 1000000) | 9000 |
+| `method` | text not null check (method in ('bank', 'esewa', 'khalti', 'cash')) | 9000 |
+| `paid_to_id` | uuid references public.payment_methods(id) on delete set null | 9000 |
+| `paid_to_label` | text check (paid_to_label is null or char_length(paid_to_label) <= 160) | 9000 |
+| `transaction_id` | text check (transaction_id is null or char_length(transaction_id) <= 60) | 9000 |
+| `proof_url` | text check (proof_url is null or proof_url like 'https://%') | 9000 |
+| `note` | text check (note is null or char_length(note) <= 300) | 9000 |
+| `status` | text not null default 'reported' check (status in ('reported', 'confirmed', 'rejected')) | 9000 |
+| `rejection_reason` | text check (rejection_reason is null or char_length(rejection_reason) <= 300) | 9000 |
+| `reviewed_by` | uuid references public.profiles(id) on delete set null | 9000 |
+| `reviewed_at` | timestamptz | 9000 |
+| `created_at` | timestamptz not null default now() | 9000 |
+
+Policies: `plan_payments_read` (select, authenticated) · `plan_payments_insert_own` (insert, authenticated) · `plan_payments_review` (update, authenticated) · `plan_payments_withdraw_own` (delete, authenticated)
+
+Triggers: `trg_plan_payments_before_write` before insert or update → `plan_payments_before_write()` · `trg_plan_payments_after_write` after insert or update of status → `plan_payments_after_write()`
+
+#### `worker_plans`
+
+Created in `9000` · RLS on · 1 policies
+
+| Column | Type and rules | Added in |
+|---|---|---|
+| `id` | uuid primary key default gen_random_uuid() | 9000 |
+| `profile_id` | uuid not null references public.profiles(id) on delete cascade | 9000 |
+| `plan` | text not null check (plan in ('standard', 'premium')) | 9000 |
+| `starts_at` | timestamptz not null default now() | 9000 |
+| `ends_at` | timestamptz not null | 9000 |
+| `source` | text not null check (source in ('payment', 'staff')) | 9000 |
+| `payment_id` | uuid references public.plan_payments(id) on delete set null | 9000 |
+| `note` | text check (note is null or char_length(note) <= 300) | 9000 |
+| `set_by` | uuid references public.profiles(id) on delete set null | 9000 |
+| `ended_early_at` | timestamptz | 9000 |
+| `ending_alert_at` | timestamptz | 9000 |
+| `ended_alert_at` | timestamptz | 9000 |
+| `created_at` | timestamptz not null default now() | 9000 |
+
+Table rules: `constraint worker_plans_dates check (ends_at >= starts_at)`
+
+Policies: `worker_plans_read` (select, authenticated)
+
 <!-- /GEN:tables -->
 
 ---
@@ -963,6 +1032,7 @@ Created by migrations:
 |---|---|---|
 | `confirm-call-deals` | `17 * * * *` | 6800 |
 | `complete-reported-jobs` | `41 * * * *` | 7700 |
+| `plan-reminders` | `17 3 * * *` | 9000 |
 <!-- /GEN:cron -->
 
 Set up by hand once (the SQL is in the comment blocks of `2500` and `3400`, and in
@@ -1063,7 +1133,7 @@ add its text and target in `src/lib/i18n*.ts` and `src/lib/notification-target.t
 | `trg_job_offers_touch` | `job_offers` | before update | `touch_updated_at()` | 0100 |
 | `job_posts_text_rules` | `job_posts` | before insert or update of title, details, location_text | `enforce_text_rules()` | 8200 |
 | `trg_job_posts_before_insert` | `job_posts` | before insert | `job_posts_before_insert()` | 6700 |
-| `trg_job_posts_fan_out` | `job_posts` | after insert | `fan_out_job_post()` | 8000 |
+| `trg_job_posts_fan_out` | `job_posts` | after insert | `fan_out_job_post()` | 8900 |
 | `trg_job_posts_place_private` | `job_posts` | before insert or update of lat, lng, location_text | `job_posts_keep_place_private()` | 6100 |
 | `trg_job_posts_touch` | `job_posts` | before update | `touch_updated_at()` | 0100 |
 | `messages_block_phone_numbers` | `messages` | before insert or update of body | `messages_block_phone_numbers()` | 4300 |
@@ -1079,11 +1149,14 @@ add its text and target in `src/lib/i18n*.ts` and `src/lib/notification-target.t
 | `trg_notification_deliveries_moderation` | `notification_deliveries` | before insert | `decorate_moderation_delivery()` | 7400 |
 | `trg_notification_deliveries_notice` | `notification_deliveries` | before insert | `decorate_notice_delivery()` | 5000 |
 | `trg_notification_deliveries_pin_reset` | `notification_deliveries` | before insert | `decorate_pin_reset_delivery()` | 8800 |
+| `trg_notification_deliveries_plan` | `notification_deliveries` | before insert | `decorate_plan_delivery()` | 9000 |
 | `trg_notification_deliveries_profile` | `notification_deliveries` | before insert | `decorate_profile_delivery()` | 6400 |
 | `trg_notification_prefs_touch` | `notification_prefs` | before update | `touch_updated_at()` | 0100 |
 | `trg_notifications_deliver` | `notifications` | after insert | `enqueue_notification_delivery()` | 2500 |
 | `trg_payment_methods_after_delete` | `payment_methods` | after delete | `payment_methods_after_delete()` | 5600 |
 | `trg_payment_methods_before_write` | `payment_methods` | before insert or update | `payment_methods_before_write()` | 5600 |
+| `trg_plan_payments_after_write` | `plan_payments` | after insert or update of status | `plan_payments_after_write()` | 9000 |
+| `trg_plan_payments_before_write` | `plan_payments` | before insert or update | `plan_payments_before_write()` | 9000 |
 | `trg_contacts_touch` | `profile_contacts` | before update | `touch_updated_at()` | 0100 |
 | `trg_profile_locations_shared_at` | `profile_locations` | after insert or update or delete | `sync_location_shared_at()` | 5900 |
 | `trg_notify_on_verification` | `profile_verifications` | after insert | `notify_on_verification()` | 7000 |
@@ -1105,8 +1178,6 @@ add its text and target in `src/lib/i18n*.ts` and `src/lib/notification-target.t
 | `trg_user_skills_drop_verification` | `user_skills` | after delete | `drop_skill_verification()` | 8300 |
 | `user_skills_text_rules` | `user_skills` | before insert or update of custom_label, custom_note | `enforce_text_rules()` | 8200 |
 | `trg_engagements_availability` | `work_engagements` | after insert or update of status | `sync_availability()` | 2000 |
-| `trg_engagements_charge_fee` | `work_engagements` | after update of status | `charge_fee_on_completion()` | 7900 |
-| `trg_engagements_fee_block` | `work_engagements` | before update of status | `block_accept_when_fees_overdue()` | 5600 |
 | `trg_engagements_freeze_price` | `work_engagements` | before update | `freeze_agreed_price()` | 5600 |
 | `trg_engagements_guard` | `work_engagements` | before update | `guard_engagement_transition()` | 7700 |
 | `trg_engagements_job_post` | `work_engagements` | after update of status | `sync_job_post_from_engagement()` | 5800 |

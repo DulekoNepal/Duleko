@@ -62,7 +62,7 @@ columns, functions, triggers, policies and cron jobs it adds (generated), and th
 explanation. Older files number their title by position (`0001`, `0018`…); the filename's
 `NNNN00` is the real order.
 
-**The next migration is `8800`.**
+**The next migration is `9100`.**
 
 <!-- GEN:migrations -->
 ### 0001 :: Core schema
@@ -2231,6 +2231,115 @@ record: who asked, how, who decided, and when it was used.
 
 After running this file, redeploy the function:
   supabase functions deploy account-auth --no-verify-jwt
+
+Safe to run more than once.
+```
+</details>
+
+### 8900 :: Workers and hirers, and the Duleko community
+
+`20260101008900_workers_and_community.sql`
+
+- **New columns:** `profiles.offers_work`, `profiles.setup_choices_at`
+- **New functions:** `community_people`
+- **Replaced functions:** `search_workers`, `map_people`, `map_area_counts`, `skill_counts`, `fan_out_job_post`
+
+<details><summary>What the file says about itself</summary>
+
+```text
+Run after 8800.
+
+December 2026 update list, the parts agreed to build first:
+
+profiles.offers_work     - "Show me as a worker". Only people with it on
+                           (and at least one skill, as before) appear in
+                           skill listings, search, the map, skill counts
+                           and new-job alerts. Someone hiring can still
+                           keep skills on their own profile.
+profiles.setup_choices_at - when this member answered the one-time
+                           questions (worker or hiring, who can call).
+                           null = ask on their next visit, existing
+                           members and new ones alike.
+community_people()       - the Duleko community list: everyone, hirers
+                           and workers, for members only. No distances
+                           or points, only district and municipality.
+
+The five listing functions below are copied from their latest versions
+(search_workers and map_people 8300, map_area_counts 6200, skill_counts
+0300, fan_out_job_post 8000) with one line added: "and p.offers_work".
+```
+</details>
+
+### 9000 :: Worker plans replace Duleko's fee
+
+`20260101009000_worker_plans.sql`
+
+- **New tables:** `plan_prices`, `plan_payments`, `worker_plans`
+- **New columns:** `fee_charges.waived`, `contact_calls.counts_for_plan`
+- **New functions:** `plans_started_at`, `referral_bonus_calls`, `current_plan_row`, `plan_of`, `plan_window_start`, `plan_bonus_calls`, `plan_call_limit`, `plan_calls_used`, `call_is_exempt`, `call_allowance_allows`, `can_call_now`, `plan_payments_before_write`, `plan_name`, `start_worker_plan`, `plan_payments_after_write`, `staff_set_plan`, `plan_summary_for`, `plan_account`, `staff_plan_overview`, `decorate_plan_delivery`, `send_plan_reminders`
+- **Replaced functions:** `fee_summary_for`, `can_see_payment_methods`, `log_call`, `apply_referral`, `search_workers`
+- **Triggers:** `trg_plan_payments_before_write on plan_payments`, `trg_plan_payments_after_write on plan_payments`, `trg_notification_deliveries_plan on notification_deliveries`
+- **Policies written:** 7
+- **Cron jobs:** `plan-reminders`
+
+<details><summary>What the file says about itself</summary>
+
+```text
+Run after 8900.
+
+December 2026 update list, items 2 and 3. Decided on 2026-12-20:
+yearly plans for workers REPLACE the 5-4-3% fee on completed jobs.
+
+  plan       price / year   direct calls / year   extras
+  free       Rs 0           5
+  standard   Rs 500         100                   plan badge
+  premium    Rs 1,000       unlimited             badge, listed first,
+                                                  featured on Home
+
+1. The fee ends. No new charges, the "fees past due" block on accepting
+   work is gone, and whatever was still unpaid when this runs is
+   waived (fee_charges.waived). Payments already confirmed stay as
+   they are. fee_summary_for() now reports nothing owed, so older
+   Android builds stop asking anyone to pay.
+
+2. plan_prices: each plan's price and calls a year - edit the rows in
+   the table editor to change them. worker_plans: one row per paid
+   year (from a confirmed payment, or set by an admin). The plan in
+   force is the row whose dates cover now; with none it's Free, so a
+   plan "reverts to Free" by itself when its year ends.
+
+3. plan_payments: the worker pays into one of Duleko's own accounts
+   (payment_methods with no profile_id - the QR admins keep up to
+   date) and sends the payment with a screenshot; an admin confirms
+   it, which starts the plan, or says it never arrived. Admins can
+   also give anyone a plan directly (someone who paid in cash).
+   Paying is only offered on the website: the Android app can't sell
+   plans (Google Play billing isn't open to Nepal, and Play bars
+   sending app users to other payment methods).
+
+4. Direct calls. A "direct call" is each different person who taps
+   Call on a worker, once per plan year (contact_calls, 6800). When a
+   worker's calls are used up, new callers stop getting their number
+   (profile_contacts and payment accounts follow can_call_now) and the
+   app shows Request instead; people who already called keep Call.
+   Never counted or limited: calls to someone hiring (offers_work off),
+   from staff, between friends, between the two sides of an accepted
+   job, and mis-taps (outcome 'short').
+   A plan year: a paid plan's own dates; on Free, the last 12 months,
+   but never before plans began ('plans_started_at') or before a paid
+   plan ended.
+
+5. Referrals: instead of a free job, the new member and the inviter
+   each get 5 more direct calls ('referral_bonus_calls') in the plan
+   year the referral falls in.
+
+6. Premium comes first in search results and skill listings (in
+   "nearest", among workers within 25 km), and search_workers can list
+   only one plan - the featured row on Home.
+
+7. Alerts: 'plan' (your plan started, changed, ends in 7 days, ended,
+   or a payment wasn't found) and 'plan_review' (staff: a payment to
+   check). A daily job sends the ending ones.
 
 Safe to run more than once.
 ```

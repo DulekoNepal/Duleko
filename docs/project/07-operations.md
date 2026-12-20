@@ -160,11 +160,14 @@ where profile_id = …`.
 ### Duleko's own payment account
 
 Admins add it in the app (Profile → Payments, Duleko's accounts). It's a `payment_methods` row
-with no `profile_id`. **Must be in place before 17 Nov 2026**, when fees start.
+with no `profile_id`. Workers see it on the website's Plans page when they buy a plan.
 
-### Confirm a fee payment
+### Confirm a plan payment, or change a plan
 
-`/staff/fees` → the worker → confirm or "never arrived". Payments clear the oldest month first.
+`/staff/plans` → Plan payments to check → *It arrived* (the plan starts for one year) or
+*Not received* with a reason. For cash or other payments, *Change a member's plan* → search →
+pick the plan, add a note. Admins only. Fee payments sent before the fee ended show under
+"Old fee payments to check" until checked.
 
 ### Settle a disputed call deal
 

@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useInfiniteQuery, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { Briefcase, CheckCircle2, ChevronRight, History, Plus, Search, Wrench } from "lucide-react";
 import { AppHeader, PageContainer } from "@/components/duleko/Layout";
-import { FeeReminder } from "@/components/duleko/payments/FeeReminder";
+import { PlanNudge } from "@/components/duleko/payments/PlanNudge";
 import { EngagementDetailsDialog } from "@/components/duleko/EngagementDetailsDialog";
 import { EngagementRow, EngagementRowSkeleton } from "@/components/duleko/EngagementRow";
 import { LoadMore, MyOffersList, MyPostsList, PostChoiceRow } from "@/components/duleko/jobs/MyBoardLists";
@@ -225,7 +225,7 @@ export function WorkScreen() {
           </div>
         </section>
 
-        {role === "worker" && <FeeReminder />}
+        {role === "worker" && <PlanNudge />}
 
         <div role="tabpanel" className="space-y-4">
           {view === "active" && (

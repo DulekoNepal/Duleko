@@ -82,6 +82,7 @@ import {
   getContact,
   listPaymentMethods,
   getFriendshipWith,
+  getPlanOf,
   getProfile,
   getUserSkills,
   isProfileSuspended,
@@ -167,6 +168,14 @@ export function WorkerScreen() {
   }
 
   const worker = useQuery({ queryKey: ["profile", handle], queryFn: () => getProfile(handle) });
+  // Their plan, for the badge by the name (9000). No badge if it can't be read.
+  const plan = useQuery({
+    queryKey: ["plan-of", worker.data?.id],
+    queryFn: () => getPlanOf(worker.data!.id),
+    enabled: Boolean(worker.data?.id),
+    staleTime: 10 * 60_000,
+    retry: false,
+  });
   const workerId = worker.data?.id ?? "";
   const ready = Boolean(workerId);
 
@@ -552,7 +561,7 @@ export function WorkerScreen() {
               }
             />
 
-            <HeroIdentity person={w} />
+            <HeroIdentity person={w} plan={plan.data} />
 
             <HeroSummary>
               <StatStrip

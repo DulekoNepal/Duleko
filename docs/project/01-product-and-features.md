@@ -29,7 +29,7 @@ it, and the migrations that built it.
 17. [Alerts: in-app, email, SMS, phone](#17-alerts-in-app-email-sms-phone)
 18. [Notice board](#18-notice-board)
 19. [Payment details](#19-payment-details)
-20. [Duleko's fee](#20-dulekos-fee)
+20. [Worker plans](#20-worker-plans)
 21. [Referral codes](#21-referral-codes)
 22. [Membership ID and ID card](#22-membership-id-and-id-card)
 23. [Clean text: no phone numbers or emojis](#23-clean-text-no-phone-numbers-or-emojis)
@@ -337,11 +337,10 @@ pending ──worker accepts──▶ accepted ──hirer confirms──▶ con
   `found_someone_else`, `no_longer_needed`, `other`) and an optional note.
 - **The hirer confirms the job is done** (`7700`). A worker's "Mark as done" only stamps
   `done_reported_at`; the hirer gets "Is the work finished?" (`JobDoneCheckPrompt`): *Yes* →
-  completed (fee, reviews, alerts); *Not yet* → the report is cleared and the worker told
+  completed (reviews, alerts); *Not yet* → the report is cleared and the worker told
   (`done_not_yet`). No answer in **3 days** → completes by itself (cron
   `complete-reported-jobs`). Old Android builds that send `completed` from the worker are turned
   into a report.
-- A worker with fees past due can't accept new requests (`FEES_OVERDUE`).
 - You can't hire yourself (`no_self_hire`).
 
 **Alerts:** `request`, `accepted`, `declined`, `confirmed`, `completed`, `cancelled`,
@@ -363,7 +362,7 @@ posting. Two sides, chosen with `?role=`:
 
 `src/lib/work.ts` (`stepOf`) works out where each job stands for you and whether it's waiting on
 you, which drives the list it sits in, the line under its title and the banner on its sheet.
-Fee reminders show here and on Home.
+The calls reminder (2 or fewer direct calls left) shows here and on Home.
 
 ---
 
@@ -491,32 +490,43 @@ call the owner (`can_see_payment_methods`). **Duleko never moves money itself.**
 
 ---
 
-## 20. Duleko's fee
+## 20. Worker plans
 
-**The rate** (marginal, on the agreed price, paid by the worker):
+Workers choose a yearly plan; **hiring is always free**. Plans replaced Duleko's fee on jobs on
+20 Dec 2026 (`9000`).
 
-| Part of the price | Rate | Examples |
-|---|---|---|
-| First Rs 5,000 | 5% | Rs 1,000 → Rs 50 · Rs 4,000 → Rs 200 |
-| Rs 5,000 – 20,000 | 4% | Rs 10,000 → Rs 250 + Rs 200 = **Rs 450** |
-| Above Rs 20,000 | 3% | Rs 50,000 → Rs 250 + Rs 600 + Rs 900 = **Rs 1,750** |
+| Plan | Price a year | Direct calls a year | Also |
+|---|---|---|---|
+| Free | Rs 0 | 5 | Profile and service listings |
+| Standard | Rs 500 | 100 | Plan badge on profile and cards |
+| Premium | Rs 1,000 | Unlimited | Badge, listed first in search and skill lists, featured on Home |
 
 **Rules**
 
-- Only jobs **requested on or after 17 Nov 2026** (`fee_start_date`, 1 Mangsir 2083) carry a fee.
-- Each worker's first **5** such jobs are free (`fee_welcome_jobs`), plus **1 more per referral**.
-- One fee per completed job (`fee_charges`), calculated in the database (`duleko_fee_for`).
-- Billed per **Nepali month** (`bs_months`); a month's fees are due by the **15th of the next**
-  (Mangsir's by 15 Poush).
-- The worker pays into one of Duleko's accounts and records it (`fee_payments`); an admin
-  confirms it or says it never arrived. Payments clear the oldest month first.
-- Past due → the worker **can't accept new requests** until they pay or record a payment
-  (`FEES_OVERDUE`). Jobs already accepted carry on.
-- No fee on call deals.
+- A **direct call** is each different person who taps Call on a worker, counted once per plan
+  year (`contact_calls.counts_for_plan`). Not counted: staff, calls to someone who has
+  "Show me as a worker" off, accepted friends, the two sides of an accepted/confirmed/completed
+  job, and mis-taps (`short`).
+- At the limit, **new callers see Request** instead of the number: `can_call_now` gates
+  `profile_contacts` and payment details. People who already called this year keep Call.
+- A paid plan runs **one year from activation**, then the worker is back on Free (alerts 7 days
+  before and on the day, cron `plan-reminders`). The same plan again adds a year from its end;
+  a different plan replaces the current one at once. Free counts over the last 12 months.
+- Each referral gives **both sides 5 more calls** this plan year (`referral_bonus_calls`).
+- Plans are bought **on the website only**: pay into one of Duleko's accounts, add the
+  transaction ID and a screenshot (`plan_payments`), an admin confirms it and the plan starts.
+  The Android app shows the plan and calls left with **no prices, QR or pay links**: Nepal has
+  no Google Play merchant support and Play bans pointing to other payment methods.
+- Admins can also set anyone's plan for payments made another way (`staff_set_plan`).
+- **The fee ended** when `9000` ran: no new charges, no block on accepting work, and unpaid
+  charges were waived (`fee_charges.waived`). Confirmed fee payments stay as they were.
 
-**Where:** `/fees` (member), `/staff/fees` (staff), reminders on Home and Work, the fee on a
-job's sheet. **API:** `fee_account`, `fee_overview`. **Code:** `src/lib/fees.ts` (estimates only),
-`hooks/use-fee-account.ts`. **Alerts:** `fee_payment`, `fee_review`. **Built in:** `5600`, `7900`.
+**Where:** `/plans` (member; `/fees` redirects), `/staff/plans` (staff; `/staff/fees`
+redirects), the calls reminder on Home and Work, the badge on cards, rows and profiles, the
+Featured workers row on Home. **API:** `plan_account`, `plan_of`, `staff_plan_overview`,
+`staff_set_plan`, `search_workers(p_plan)`. **Code:** `src/lib/plans.ts`,
+`hooks/use-plan-account.ts`, `components/duleko/payments/Plan*.tsx`. **Alerts:** `plan`,
+`plan_review`. **Built in:** `5600` (the old fee), `9000`.
 
 ---
 
@@ -526,8 +536,8 @@ Every member has a code: the first four English letters of their name plus a num
 or `DULE42` for names with fewer than four English letters. Issued by the database, never
 changed. Invite links look like `duleko.com/?ref=SANJ42` (stored on the device until sign-up).
 
-Joining with a code gives **the new member and the inviter one free job each** (no Duleko fee),
-for every referral, with no cap. A code can be added up to **7 days** after joining, once, and
+Joining with a code gives **the new member and the inviter 5 more direct calls each** for their
+current plan year (`9000`; it was one free job before the fee ended), for every referral, with no cap. A code can be added up to **7 days** after joining, once, and
 never your own. **Where:** setup step 1, Profile → Settings → Invite friends. **API:**
 `apply_referral`, `my_referral`, `free_jobs_for`. **Alert:** `referral`. **Built in:** `7900`.
 
@@ -564,7 +574,7 @@ Staff are rows in `staff_roles`. All three tiers (`moderator`, `admin`, `technic
 | `/staff/verify` | ID and certificate checks | all |
 | `/staff/activity` and its detail pages | Numbers, the rows behind each, every record in full | all |
 | `/staff/deals` | Disputed / waiting / settled / all call deals, paged 20 at a time | all |
-| `/staff/fees` | Who owes what; confirm or reject fee payments | admin |
+| `/staff/plans` | Plan payments to check, who is on a paid plan, change a member's plan | admin to confirm or change |
 | `/staff/investors` | Investor messages; mark replied | all |
 | `/moderation` | Reports; suspend and unsuspend members | admin for suspensions |
 | `/notices` | Publish notices | staff |

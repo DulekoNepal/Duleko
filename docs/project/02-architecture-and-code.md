@@ -90,7 +90,7 @@ flowchart LR
 ## Design principles
 
 1. **The database is the source of truth for rules.** Status changes, who may accept or
-   confirm, who may see a number or a place, fee amounts, limits and alert fan-out are triggers,
+   confirm, who may see a number or a place, plan call limits, limits and alert fan-out are triggers,
    RLS policies and RPCs. Older Android builds stay in use, so the server can't trust any one
    client.
 2. **The anon key is public by design.** Row Level Security protects data, not key secrecy.
@@ -162,7 +162,7 @@ duleko/
 │   ├── components/
 │   │   ├── duleko/          Domain components, grouped by area
 │   │   └── ui/              Small primitives
-│   ├── hooks/               Session, guest mode, presence, typing, fees, location, alerts
+│   ├── hooks/               Session, guest mode, presence, typing, plans, location, alerts
 │   └── lib/                 Data access, i18n, calendars, rules, native glue
 ├── supabase/
 │   ├── migrations/          87 SQL files, run in order by hand
@@ -189,7 +189,7 @@ Every route is in `src/router.tsx`. All but Home and the landing page are lazy-l
 
 | Route | Screen (`src/routes/`) | Search params | Notes |
 |---|---|---|---|
-| `/home` | `HomeScreen` | | Skills, nearby people and posts, map card, fee reminder |
+| `/home` | `HomeScreen` | | Skills, featured and nearby people, posts, map card, calls reminder |
 | `/search` | `SearchScreen` | `skill`, `q`, `district`, `day`, `available`, `sort` | `sort`: relevance, rating, newest, nearest |
 | `/map` | `MapScreen` | | Members: people; guests: area counts |
 | `/worker/$workerId` | `WorkerScreen` | | Anyone's profile |
@@ -204,7 +204,7 @@ Every route is in `src/router.tsx`. All but Home and the landing page are lazy-l
 | `/notifications` | `NotificationsScreen` | | Alerts |
 | `/notices`, `/notices/$noticeId` | `NoticesScreen` → `NoticeBoardScreen`, `NoticeScreen` | | |
 | `/profile` | `ProfileScreen` | | Tabs live in `components/duleko/profile` |
-| `/fees` | `FeesScreen` | | |
+| `/plans` | `PlansScreen` | | `/fees` redirects here |
 | `/verify` | `VerifyScreen` | `step` (id/certificates) | |
 | `/welcome` | redirect → `/` | | Old address |
 
@@ -217,7 +217,7 @@ Every route is in `src/router.tsx`. All but Home and the landing page are lazy-l
 | `/staff/activity/$kind` | `ActivityDetailScreens` → `ActivityListScreen` |
 | `/staff/activity/$type/$itemId` | `ActivityDetailScreens` → `ActivityItemScreen` |
 | `/staff/deals` | `CallDealsScreen` |
-| `/staff/fees` | `StaffFeesScreen` |
+| `/staff/plans` | `StaffPlansScreen` |
 | `/staff/investors` | `InvestorsScreen` |
 | `/staff/pins` | `PinResetsScreen` |
 | `/moderation` | `ModerationScreen` |
@@ -243,14 +243,14 @@ Every route is in `src/router.tsx`. All but Home and the landing page are lazy-l
 |---|---|---|
 | `queries.ts` | 2,735 | **Every Supabase table read/write and RPC call** in the app |
 | `supabase.ts` | 147 | The one Supabase client; error-code to message mapping; "is configured" check |
-| `types.ts` | 640 | Domain types (profiles, jobs, fees, staff tiers…) |
+| `types.ts` | 640 | Domain types (profiles, jobs, plans, staff tiers…) |
 | `account-auth.ts` | 272 | Calls the `account-auth` function: email codes, PIN sign-up/in/check/set, forgotten-PIN resets |
 | `phone-auth.ts` | 75 | Mobile number + PIN helpers, old 6-digit PIN format |
 | `google-sign-in.ts` | 147 | Google sign-in on the web and through a Custom Tab on Android |
 | `saved-login.ts` | 66 | "Remember my login on this phone" |
 | `referral.ts` | 66 | Referral codes and invite links |
 | `work.ts` | 77 | `stepOf`: where a job stands for you, and whether it's waiting on you |
-| `fees.ts` | 61 | Fee estimates for display (the database decides the real fee) |
+| `plans.ts` | 37 | Plan names, features, calls left; `CAN_BUY_PLANS` is false in the Android app |
 | `banks.ts` | 166 | Nepal's banks and wallets, logos |
 | `price-units.ts` | 33 | Per hour/day/km… labels, in step with the database |
 | `call-tracking.ts` | 58 | Remembers the last Call tap to tell a real call from a mis-tap |
@@ -283,7 +283,7 @@ Every route is in `src/router.tsx`. All but Home and the landing page are lazy-l
 | `use-guest-mode` | Whether "Explore Duleko" was chosen |
 | `use-home-area` | The district (or all Nepal) Home is showing |
 | `use-my-location` | Your own saved work area, for distances |
-| `use-fee-account` | Your fee standing (shared by fees page, reminders, job sheet) |
+| `use-plan-account` | Your plan and calls left (plans page, reminders, Payments tab, your profile) |
 | `use-presence` | Who among a set of profiles is online (polled) |
 | `use-typing` | Typing indicator over your own broadcast channel |
 | `use-phone-alerts` | Mounts phone alerts once in the app shell |
@@ -300,7 +300,7 @@ Every route is in `src/router.tsx`. All but Home and the landing page are lazy-l
 | `duleko/calls/` | Call-deal parts, `SettleDealDialog` |
 | `duleko/kyc/` | ID-check parts, certificate step and staff checks |
 | `duleko/map/` | `DulekoMap`, `HomeMapCard`, `WorkAreaPicker`, `use-map-view` |
-| `duleko/payments/` | Bank logos, payment cards and forms, fee reminder, record-payment dialog |
+| `duleko/payments/` | Bank logos, payment cards and forms, plan badge, calls reminder, plan payment dialog |
 | `duleko/profile/` | `ProfileHero`, `DulekoCover`, tabs (Overview, Calendar, Payments, Settings, Staff), editors, invite dialog, ID card download |
 | `duleko/site/` | Website header, footer, nav, team, skills catalogue, social links |
 | `ui/` | Avatar, badge, button, card, collapsible, dialog, field, menu, OTP input, pager, photo lightbox, segmented control, states, switch |

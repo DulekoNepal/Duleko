@@ -196,18 +196,36 @@ const chatsRoute = createRoute({
   component: lazyRouteComponent(() => import("@/routes/ChatsScreen"), "ChatsScreen"),
 });
 
-// A worker's Duleko fees: what they owe, how to pay, their bills.
+// Worker plans (9000): your plan and calls, the three plans, and - on
+// the website - paying for one. Guests can look too.
+const plansRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/plans",
+  component: lazyRouteComponent(() => import("@/routes/PlansScreen"), "PlansScreen"),
+});
+
+// Duleko's fee ended with 9000: old links and alerts land on Plans.
 const feesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/fees",
-  component: lazyRouteComponent(() => import("@/routes/FeesScreen"), "FeesScreen"),
+  beforeLoad: () => {
+    throw redirect({ to: "/plans", replace: true });
+  },
 });
 
-// Staff: payments to check, Duleko's own accounts, who owes.
+// Staff: plan payments to check, plans to change, Duleko's own accounts.
+const staffPlansRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/staff/plans",
+  component: lazyRouteComponent(() => import("@/routes/StaffPlansScreen"), "StaffPlansScreen"),
+});
+
 const staffFeesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/staff/fees",
-  component: lazyRouteComponent(() => import("@/routes/StaffFeesScreen"), "StaffFeesScreen"),
+  beforeLoad: () => {
+    throw redirect({ to: "/staff/plans", replace: true });
+  },
 });
 
 // Staff: how Duleko is being used, and the website's numbers switch (6900).
@@ -415,7 +433,9 @@ const routeTree = rootRoute.addChildren([
   communityRoute,
   chatRoute,
   chatsRoute,
+  plansRoute,
   feesRoute,
+  staffPlansRoute,
   staffFeesRoute,
   staffActivityRoute,
   staffActivityListRoute,

@@ -7,7 +7,6 @@ import {
   CalendarDays,
   Check,
   CheckCircle2,
-  ChevronRight,
   ClipboardCheck,
   Clock,
   Handshake,
@@ -18,7 +17,6 @@ import {
   Phone,
   Sparkles,
   Star,
-  TriangleAlert,
   Wallet,
   XCircle,
   type LucideIcon,
@@ -33,8 +31,6 @@ import { ReviewDialog } from "./ReviewDialog";
 import { SkillChip } from "./SkillIcon";
 import { RatingLine } from "./WorkerList";
 import { PaymentMethodsList } from "./payments/PaymentMethodsManager";
-import { useFeeAccount } from "@/hooks/use-fee-account";
-import { feeFor, nepalDayOf } from "@/lib/fees";
 import { useI18n } from "@/lib/i18n";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -42,7 +38,6 @@ import {
   cancelEngagement,
   engagementPlaces,
   getContact,
-  getFeeForJob,
   listBids,
   reportJobDone,
   setEngagementStatus,
@@ -140,15 +135,6 @@ export function EngagementDetailsDialog({
     staleTime: 5 * 60_000,
   });
 
-  // Duleko's fee on this job, for the worker: the real one once it's
-  // completed, an estimate before that.
-  const feeAccount = useFeeAccount(open && iAmWorker);
-  const charge = useQuery({
-    queryKey: ["fee-charge", engagement.id],
-    queryFn: () => getFeeForJob(engagement.id),
-    enabled: open && iAmWorker && engagement.status === "completed",
-  });
-
   // The price negotiation - only meaningful while a request is pending.
   // work_engagements.payment_amount already mirrors the latest bid (a DB
   // trigger keeps it in step); the thread says who made that last move.
@@ -234,31 +220,6 @@ export function EngagementDetailsDialog({
     },
     onError: (error) => toast(errorMessage(error), "error"),
   });
-
-  // ---- Duleko's fee, for the worker -----------------------------------
-  const rules = feeAccount.data?.rules;
-  const price = engagement.payment_amount ?? 0;
-  let feeLine: { text: string; free: boolean } | null = null;
-  if (iAmWorker && engagement.status === "completed" && charge.data) {
-    feeLine = charge.data.welcome
-      ? { text: t("feeOnJobWelcome", { total: formatNumber(feeAccount.data?.free_jobs ?? rules?.welcome_jobs ?? 0, lang) }), free: true }
-      : charge.data.amount > 0
-        ? { text: t("feeOnJob", { amount: formatMoney(charge.data.amount, lang) }), free: false }
-        : null;
-  } else if (
-    iAmWorker &&
-    rules &&
-    price > 0 &&
-    ["pending", "accepted", "confirmed"].includes(engagement.status) &&
-    nepalDayOf(engagement.created_at) >= rules.starts_on
-  ) {
-    feeLine =
-      (feeAccount.data?.welcome_left ?? 0) > 0
-        ? { text: t("feeOnJobWelcome", { total: formatNumber(feeAccount.data?.free_jobs ?? rules.welcome_jobs, lang) }), free: true }
-        : { text: t("feeOnJob", { amount: formatMoney(feeFor(price, rules.tiers), lang) }), free: false };
-  }
-  // Fees past due pause accepting new work until they're paid.
-  const feesBlockAccept = iAmWorker && isPending && Boolean(feeAccount.data?.blocked);
 
   // ---- The banner: where it stands, and what's next -------------------
   const date = formatDate(engagement.work_date, lang);
@@ -367,7 +328,6 @@ export function EngagementDetailsDialog({
           </Button>
           <Button
             loading={change.isPending && change.variables === "accepted"}
-            disabled={feesBlockAccept}
             onClick={() => change.mutate("accepted")}
           >
             <Check className="h-4 w-4" aria-hidden />
@@ -448,22 +408,6 @@ export function EngagementDetailsDialog({
 
         {engagement.status === "cancelled" && engagement.cancellation_note && (
           <p className="-mt-2 whitespace-pre-line px-1 text-xs text-slate-600">“{engagement.cancellation_note}”</p>
-        )}
-
-        {feesBlockAccept && feeAccount.data && (
-          <Link
-            to="/fees"
-            className="flex items-center gap-2.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 transition-colors hover:bg-red-100/70"
-          >
-            <TriangleAlert className="h-4 w-4 shrink-0 text-red-600" aria-hidden />
-            <span className="min-w-0 flex-1">
-              <span className="block text-xs font-semibold text-red-900">{t("feeBlockedTitle")}</span>
-              <span className="block text-xs text-red-800/80">
-                {t("feeBlockedText", { amount: formatMoney(feeAccount.data.overdue - feeAccount.data.awaiting, lang) })}
-              </span>
-            </span>
-            <ChevronRight className="h-4 w-4 shrink-0 text-red-400" aria-hidden />
-          </Link>
         )}
 
         {/* Who it's with, and the two ways to reach them. */}
@@ -569,21 +513,6 @@ export function EngagementDetailsDialog({
               </span>
             )}
           </Fact>
-          {feeLine && (
-            <p
-              className={cn(
-                "col-span-2 flex items-center gap-1.5 border-t border-slate-100 pt-2.5 text-xs",
-                feeLine.free ? "font-medium text-green-700" : "text-slate-600",
-              )}
-            >
-              {feeLine.free ? (
-                <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden />
-              ) : (
-                <Wallet className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden />
-              )}
-              {feeLine.text}
-            </p>
-          )}
         </dl>
 
         {isPending && bids.isLoading && <div className="skeleton h-[124px] w-full rounded-2xl" aria-hidden />}
@@ -685,9 +614,6 @@ export function EngagementDetailsDialog({
               ? t("markDoneBodyWorker", { name: otherFirst })
               : t("markDoneBody")}
         </p>
-        {confirming === "markDone" && feeLine && (
-          <p className="mt-2 text-xs text-slate-500">{feeLine.text}</p>
-        )}
       </Dialog>
     </Dialog>
   );

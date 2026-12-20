@@ -5,6 +5,7 @@ import { Camera, Download, Eye, Link2 as LinkIcon, MoreHorizontal, Pencil, Share
 import { Button } from "@/components/ui/button";
 import { MenuDivider, MenuItem, MenuPanel } from "@/components/ui/menu";
 import { Switch } from "@/components/ui/switch";
+import { usePlanAccount } from "@/hooks/use-plan-account";
 import { useSession } from "@/hooks/use-session";
 import { useToast } from "@/hooks/use-toast";
 import { useI18n } from "@/lib/i18n";
@@ -124,6 +125,8 @@ export function ProfileHero({
   const { toast } = useToast();
   const navigate = useNavigate();
   const { skills, busyDays } = useMyProfileData();
+  // Your plan badge by your name, as others see it (9000).
+  const plan = usePlanAccount();
   const [menuOpen, setMenuOpen] = useState(false);
 
   // The ⋯ menu closes on a tap anywhere else, or Escape.
@@ -260,7 +263,7 @@ export function ProfileHero({
           }
         />
 
-        <HeroIdentity person={profile} />
+        <HeroIdentity person={profile} plan={plan.data?.plan} />
 
         <HeroSummary>
           <StatStrip items={stats} />

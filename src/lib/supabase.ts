@@ -132,6 +132,11 @@ export function errorMessage(error: unknown): string {
   if (message.includes("FEE_NOTHING_TO_PAY")) return translateStatic("errFeeNothing");
   if (message.includes("FEE_ACCOUNT_REQUIRED")) return translateStatic("errFeeAccount");
   if (message.includes("ADMIN_ONLY")) return translateStatic("errAdminOnly");
+  // Worker plans (9000_worker_plans.sql).
+  if (message.includes("PLAN_PAYMENT_WAITING") || message.includes("plan_payments_one_waiting")) {
+    return translateStatic("errPlanWaiting");
+  }
+  if (message.includes("PLAN_NOT_FOR_SALE")) return translateStatic("errPlanNotForSale");
   if (message.includes("FEE_PAYMENT_TOO_MUCH")) {
     const most = Number((error as { details?: string }).details);
     return translateStatic("errFeeTooMuch").replace("{amount}", Number.isFinite(most) ? `Rs ${most.toLocaleString("en-IN")}` : "");
