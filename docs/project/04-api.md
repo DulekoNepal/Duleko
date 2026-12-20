@@ -954,9 +954,9 @@ returns jsonb
 |---|---|
 | Who can call | signed in |
 | Runs as | owner (security definer); checks the caller itself |
-| Defined in | 9000 (latest `9000`) |
+| Defined in | 9000 → 9100 (latest `9100`) |
 | Called from | `src/lib/queries.ts` → `staffSetPlan` |
-| Notes from the SQL | Admins: give someone a plan (they paid in cash, say), or end it |
+| Notes from the SQL | Copied from 9000; only the alert when a plan is turned on changed. |
 
 #### `submit_investor_interest`
 
@@ -1080,6 +1080,7 @@ leaks, but a new function that reads other people's data must be revoked or chec
 | `auto_complete_reported_jobs` | `()` → `integer` | server only | 7700 | A report the hirer never answers completes the job after three days. |
 | `auto_confirm_call_deals` | `()` → `integer` | server only | 6800 | After 7 days without an answer from the worker, a deal counts. Run hourly by pg_cron (below); safe to run any time. |
 | `bank_name_of` | `(code text)` → `text` | open by default | 5700 | The names recorded with a fee payment, now covering the development banks. |
+| `bs_date_text` | `(d date, lang text default 'en')` → `text` | open by default | 9100 |  |
 | `bs_period_of` | `(d date)` → `text` | open by default | 5600 | The BS month ('2083-08') an AD day falls in. |
 | `call_allowance_allows` | `(p_caller uuid, p_target uuid)` → `boolean` | server only | 9000 | Whether the allowance lets this caller through: exempt, unlimited, already counted this year, or calls left. |
 | `call_is_exempt` | `(p_caller uuid, p_target uuid)` → `boolean` | server only | 9000 | 4. Direct calls Calls that never count against (or wait on) a worker's allowance. |
@@ -1125,6 +1126,7 @@ leaks, but a new function that reads other people's data must be revoked or chec
 | `new_member_no` | `(joined_at timestamptz default now())` → `text` | server only | 5100 | Same name and signature as 4900's, so the insert trigger picks the new format up as it is. |
 | `new_profile_slug` | `()` → `text` | open by default | 3000 | Slug generation ~10 characters from random bytes: 36^10 possibilities, so guessing one is not a realistic way to find anybody. |
 | `new_referral_code` | `(p_name text)` → `text` | server only | 7900 |  |
+| `notify_plan_started` | `(p_plan_id uuid, p_by_staff boolean)` → `void` | server only | 9100 | The "plan started" alert, shared by a confirmed payment and an admin. A plan row that starts later than now is a renewal: a year added after the current one. |
 | `phone_used_by_other` | `(p_phone text, p_user uuid)` → `boolean` | service_role | 8100 | Someone other than p_user already has this number (any of the three places). |
 | `pin_reset_account_busy` | `(p_profile uuid)` → `boolean` | service_role | 8800 | Anything on this account worth taking over: a job, a chat, a call or a post. |
 | `pin_reset_alert` | `(p_request uuid, p_event text)` → `void` | service_role | 8800 | p_event 'asked': a staff request was sent - warn the owner, tell staff. p_event 'done': the PIN was reset - tell the owner. |

@@ -70,6 +70,7 @@ export function PlansScreen() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [paying, setPaying] = useState<PaidPlanId | null>(null);
+  const [sent, setSent] = useState(false);
 
   const prices = useQuery({ queryKey: ["plan-prices"], queryFn: listPlanPrices, staleTime: 60 * 60_000 });
   const account = usePlanAccount();
@@ -95,8 +96,8 @@ export function PlansScreen() {
       sendPlanPayment(user!.id, profile!.id, input, proof),
     onSuccess: () => {
       refresh();
-      setPaying(null);
-      toast(t("planSent"));
+      // The dialog stays open to say the team is checking it.
+      setSent(true);
     },
     onError: (error) => toast(errorMessage(error), "error"),
   });
@@ -227,7 +228,11 @@ export function PlansScreen() {
           current={a}
           accounts={dulekoAccounts.data ?? []}
           saving={send.isPending}
-          onClose={() => setPaying(null)}
+          sent={sent}
+          onClose={() => {
+            setPaying(null);
+            setSent(false);
+          }}
           onSubmit={(input, proof) => send.mutate({ input, proof })}
         />
       )}

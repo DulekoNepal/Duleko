@@ -49,7 +49,7 @@ markers, not inside them.
 <!-- GEN:stats -->
 | Migrations | Tables | Functions | Called by the app | Triggers | Policies | Cron jobs in migrations |
 |---|---|---|---|---|---|---|
-| 90 | 49 | 194 | 54 | 70 | 80 | 3 |
+| 91 | 49 | 196 | 54 | 70 | 80 | 3 |
 <!-- /GEN:stats -->
 
 *"Functions" counts every Postgres function, including trigger functions and small helpers.

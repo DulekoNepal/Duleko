@@ -1155,7 +1155,7 @@ add its text and target in `src/lib/i18n*.ts` and `src/lib/notification-target.t
 | `trg_notifications_deliver` | `notifications` | after insert | `enqueue_notification_delivery()` | 2500 |
 | `trg_payment_methods_after_delete` | `payment_methods` | after delete | `payment_methods_after_delete()` | 5600 |
 | `trg_payment_methods_before_write` | `payment_methods` | before insert or update | `payment_methods_before_write()` | 5600 |
-| `trg_plan_payments_after_write` | `plan_payments` | after insert or update of status | `plan_payments_after_write()` | 9000 |
+| `trg_plan_payments_after_write` | `plan_payments` | after insert or update of status | `plan_payments_after_write()` | 9100 |
 | `trg_plan_payments_before_write` | `plan_payments` | before insert or update | `plan_payments_before_write()` | 9000 |
 | `trg_contacts_touch` | `profile_contacts` | before update | `touch_updated_at()` | 0100 |
 | `trg_profile_locations_shared_at` | `profile_locations` | after insert or update or delete | `sync_location_shared_at()` | 5900 |

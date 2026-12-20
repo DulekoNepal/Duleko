@@ -513,8 +513,14 @@ Workers choose a yearly plan; **hiring is always free**. Plans replaced Duleko's
   before and on the day, cron `plan-reminders`). The same plan again adds a year from its end;
   a different plan replaces the current one at once. Free counts over the last 12 months.
 - Each referral gives **both sides 5 more calls** this plan year (`referral_bonus_calls`).
-- Plans are bought **on the website only**: pay into one of Duleko's accounts, add the
-  transaction ID and a screenshot (`plan_payments`), an admin confirms it and the plan starts.
+- Plans are bought **on the website only**, in three steps: scan Duleko's official QR (or save
+  it and pick it from the gallery in eSewa, Khalti or a bank app) and pay; add the screenshot
+  (the transaction ID is optional); send it to the team (`plan_payments`). The dialog then says
+  the team is checking it. An admin confirms it at `/staff/plans` and the plan starts. Only
+  Duleko accounts with a QR are offered; with none, the dialog says the official QR will be
+  available soon.
+- When a plan starts the member gets an alert, a phone alert in the app and an email: "Your
+  Standard plan is on … runs until 4 Poush 2084" ("A year added …" for a renewal; `9100`).
   The Android app shows the plan and calls left with **no prices, QR or pay links**: Nepal has
   no Google Play merchant support and Play bans pointing to other payment methods.
 - Admins can also set anyone's plan for payments made another way (`staff_set_plan`).
@@ -526,7 +532,7 @@ redirects), the calls reminder on Home and Work, the badge on cards, rows and pr
 Featured workers row on Home. **API:** `plan_account`, `plan_of`, `staff_plan_overview`,
 `staff_set_plan`, `search_workers(p_plan)`. **Code:** `src/lib/plans.ts`,
 `hooks/use-plan-account.ts`, `components/duleko/payments/Plan*.tsx`. **Alerts:** `plan`,
-`plan_review`. **Built in:** `5600` (the old fee), `9000`.
+`plan_review`. **Built in:** `5600` (the old fee), `9000`, `9100`.
 
 ---
 

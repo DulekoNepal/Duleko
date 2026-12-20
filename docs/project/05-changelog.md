@@ -62,7 +62,7 @@ columns, functions, triggers, policies and cron jobs it adds (generated), and th
 explanation. Older files number their title by position (`0001`, `0018`…); the filename's
 `NNNN00` is the real order.
 
-**The next migration is `9100`.**
+**The next migration is `9200`.**
 
 <!-- GEN:migrations -->
 ### 0001 :: Core schema
@@ -2342,6 +2342,39 @@ yearly plans for workers REPLACE the 5-4-3% fee on completed jobs.
    check). A daily job sends the ending ones.
 
 Safe to run more than once.
+```
+</details>
+
+### 20260101009100_plan_started_alerts.sql
+
+`20260101009100_plan_started_alerts.sql`
+
+- **New functions:** `bs_date_text`, `notify_plan_started`
+- **Replaced functions:** `plan_payments_after_write`, `staff_set_plan`
+
+<details><summary>What the file says about itself</summary>
+
+```text
+Run after 9000.
+
+When a plan starts, the member is told so plainly, with the date it
+runs until, in their alert list, as a phone alert in the Android app and
+by email (every 'plan' alert already goes out those ways - see 2500 -
+and opens /plans).
+
+  A payment is confirmed   "Your Standard plan is on"
+                           "Duleko confirmed your payment. Your Standard
+                            plan runs until 6 Poush 2084. Thank you!"
+  ... for the plan they're already on (a renewal)
+                           "A year added to your Standard plan"
+  An admin turns a plan on "Your Premium plan is on" / "A year added ..."
+
+9000 titled the first one "Payment confirmed" with no date. Members'
+alerts still carry no amounts: they show in the Android app too, which
+shows no prices (Play billing rules).
+
+bs_date_text() writes a day as the app does: 6 Poush 2084 / ६ पुस २०८४,
+from bs_months (2080-2090), or as an AD date outside that.
 ```
 </details>
 

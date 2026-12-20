@@ -51,10 +51,6 @@ export const planStrings = {
   planChoose: ["Choose {plan}", "{plan} छान्नुहोस्"],
   planRenew: ["Add a year of {plan}", "{plan} एक वर्ष थप्नुहोस्"],
   planPayTitle: ["Pay for {plan}", "{plan} का लागि तिर्नुहोस्"],
-  planPayHint: [
-    "Pay {price} into one of Duleko's accounts, then send it here with a screenshot. Your plan starts for one year as soon as Duleko confirms the payment.",
-    "डुलेकोको कुनै खातामा {price} तिर्नुहोस्, अनि स्क्रिनसटसहित यहाँ पठाउनुहोस्। डुलेकोले भुक्तानी पुष्टि गर्नेबित्तिकै तपाईंको प्लान एक वर्षका लागि सुरु हुन्छ।",
-  ],
   planRenewNote: [
     "You're on {plan} until {date}. Paying again adds one more year after that.",
     "तपाईं {date} सम्म {plan} मा हुनुहुन्छ। फेरि तिर्दा त्यसपछि थप एक वर्ष जोडिन्छ।",
@@ -63,23 +59,40 @@ export const planStrings = {
     "Your {plan} plan ends when this one starts.",
     "यो सुरु भएपछि तपाईंको {plan} प्लान सकिन्छ।",
   ],
-  planAccountsTitle: ["Duleko's accounts", "डुलेकोका खाता"],
-  planNoAccounts: [
-    "Duleko's payment accounts aren't added yet. Ask the Duleko team how to pay.",
-    "डुलेकोका भुक्तानी खाता अझै थपिएका छैनन्। कसरी तिर्ने भनेर डुलेको टोलीलाई सोध्नुहोस्।",
+  // The three steps: scan Duleko's official QR and pay, the screenshot, send.
+  planStepScan: ["Scan Duleko's QR and pay {price}", "डुलेकोको QR स्क्यान गरेर {price} तिर्नुहोस्"],
+  planStepScanHint: [
+    "Paying from this phone? Save the QR, then pick it from your gallery in eSewa, Khalti or your bank app.",
+    "यही फोनबाट तिर्दै हुनुहुन्छ? QR सेभ गर्नुहोस्, अनि eSewa, Khalti वा बैंकको एपमा ग्यालरीबाट छान्नुहोस्।",
   ],
-  planPaidInto: ["Paid into", "कहाँ तिर्नुभयो"],
+  planPayWith: ["Pay with", "यसबाट तिर्नुहोस्"],
+  planQrAlt: ["Duleko's payment QR code, {name}", "डुलेकोको भुक्तानी QR कोड, {name}"],
+  planSaveQr: ["Save QR", "QR सेभ गर्नुहोस्"],
+  planStepProof: ["Add the payment screenshot", "भुक्तानीको स्क्रिनसट थप्नुहोस्"],
+  planStepSend: ["Send it to the Duleko team", "डुलेको टोलीलाई पठाउनुहोस्"],
+  planStepSendHint: [
+    "The team checks that the money arrived, then starts your {plan} plan for one year. You'll get an alert.",
+    "टोलीले पैसा आएको जाँच गर्छ, अनि तपाईंको {plan} प्लान एक वर्षका लागि सुरु गर्छ। तपाईंलाई सूचना आउनेछ।",
+  ],
+  planQrSoonTitle: ["Duleko's official QR code will be available soon", "डुलेकोको आधिकारिक QR कोड चाँडै उपलब्ध हुनेछ"],
+  planQrSoonText: [
+    "You'll be able to pay for {plan} here as soon as it's up.",
+    "यो आएपछि तपाईं यहीँबाट {plan} को पैसा तिर्न सक्नुहुनेछ।",
+  ],
+  planSentTitle: ["Payment sent", "भुक्तानी पठाइयो"],
+  planSentHeading: ["The Duleko team is checking it", "डुलेको टोलीले जाँच गर्दैछ"],
+  planSentText: [
+    "Your {plan} plan starts as soon as they confirm the payment, and you'll get an alert. You can follow it on this page.",
+    "भुक्तानी पुष्टि हुनेबित्तिकै तपाईंको {plan} प्लान सुरु हुन्छ, र तपाईंलाई सूचना आउनेछ। यही पेजमा हेर्न सक्नुहुन्छ।",
+  ],
   planCash: ["Cash to the Duleko team", "डुलेको टोलीलाई नगद"],
-  planCashHint: ["Handed to a team member", "टोलीको सदस्यलाई हातैमा"],
   planReference: ["Transaction ID", "कारोबार नम्बर"],
   planReferenceHint: ["From the bank or wallet receipt", "बैंक वा वालेटको रसिदबाट"],
-  planNote: ["Note", "टिप्पणी"],
   planScreenshot: ["Payment screenshot", "भुक्तानीको स्क्रिनसट"],
   planAddScreenshot: ["Add screenshot", "स्क्रिनसट थप्नुहोस्"],
   planChangeScreenshot: ["Change", "बदल्नुहोस्"],
   planScreenshotNeeded: ["Add a screenshot of the payment.", "भुक्तानीको स्क्रिनसट थप्नुहोस्।"],
   planSend: ["Send payment", "भुक्तानी पठाउनुहोस्"],
-  planSent: ["Payment sent. Duleko will check it soon.", "भुक्तानी पठाइयो। डुलेकोले चाँडै जाँच्नेछ।"],
   planAmount: ["Amount", "रकम"],
 
   // ---- Payment states -----------------------------------------------------

@@ -160,7 +160,8 @@ where profile_id = …`.
 ### Duleko's own payment account
 
 Admins add it in the app (Profile → Payments, Duleko's accounts). It's a `payment_methods` row
-with no `profile_id`. Workers see it on the website's Plans page when they buy a plan.
+with no `profile_id`. Workers see its QR on the website's Plans page when they buy a plan; an
+account with no QR isn't offered, and with no QR at all the page says it's coming soon.
 
 ### Confirm a plan payment, or change a plan
 
