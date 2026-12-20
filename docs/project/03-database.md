@@ -977,7 +977,7 @@ Created in `9000` · RLS on · 4 policies
 
 Policies: `plan_payments_read` (select, authenticated) · `plan_payments_insert_own` (insert, authenticated) · `plan_payments_review` (update, authenticated) · `plan_payments_withdraw_own` (delete, authenticated)
 
-Triggers: `trg_plan_payments_before_write` before insert or update → `plan_payments_before_write()` · `trg_plan_payments_after_write` after insert or update of status → `plan_payments_after_write()`
+Triggers: `trg_plan_payments_before_write` before insert or update → `plan_payments_before_write()` · `trg_plan_payments_after_write` after insert or update of status → `plan_payments_after_write()` · `trg_plan_payments_not_from_staff` before insert → `plan_payments_not_from_staff()`
 
 #### `worker_plans`
 
@@ -1157,6 +1157,7 @@ add its text and target in `src/lib/i18n*.ts` and `src/lib/notification-target.t
 | `trg_payment_methods_before_write` | `payment_methods` | before insert or update | `payment_methods_before_write()` | 5600 |
 | `trg_plan_payments_after_write` | `plan_payments` | after insert or update of status | `plan_payments_after_write()` | 9100 |
 | `trg_plan_payments_before_write` | `plan_payments` | before insert or update | `plan_payments_before_write()` | 9000 |
+| `trg_plan_payments_not_from_staff` | `plan_payments` | before insert | `plan_payments_not_from_staff()` | 9300 |
 | `trg_contacts_touch` | `profile_contacts` | before update | `touch_updated_at()` | 0100 |
 | `trg_profile_locations_shared_at` | `profile_locations` | after insert or update or delete | `sync_location_shared_at()` | 5900 |
 | `trg_notify_on_verification` | `profile_verifications` | after insert | `notify_on_verification()` | 7000 |

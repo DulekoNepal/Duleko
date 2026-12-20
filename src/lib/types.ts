@@ -531,6 +531,11 @@ export interface PlanPrice {
 /** Where a member stands: plan_account(). */
 export interface PlanAccount {
   plan: PlanId;
+  /**
+   * Duleko staff are always on Premium (9300): no end date, nothing to pay
+   * or pick, and admins can't change it. Missing before 9300 runs.
+   */
+  staff_premium?: boolean;
   starts_at: string | null;
   ends_at: string | null;
   source: "payment" | "staff" | null;

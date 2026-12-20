@@ -634,7 +634,7 @@ returns text
 |---|---|
 | Who can call | everyone |
 | Runs as | owner (security definer); checks the caller itself |
-| Defined in | 9000 (latest `9000`) |
+| Defined in | 9000 → 9300 (latest `9300`) |
 | Called from | `src/lib/queries.ts` → `getPlanOf` |
 | Notes from the SQL | 'free', 'standard' or 'premium'. Anyone may ask: the plan shows as a badge, and Premium is listed first. |
 
@@ -983,7 +983,7 @@ returns jsonb
 |---|---|
 | Who can call | signed in |
 | Runs as | owner (security definer); checks the caller itself |
-| Defined in | 9000 → 9100 (latest `9100`) |
+| Defined in | 9000 → 9100 → 9300 (latest `9300`) |
 | Called from | `src/lib/queries.ts` → `staffSetPlan` |
 | Notes from the SQL | Copied from 9000; only the alert when a plan is turned on changed. |
 
@@ -1142,6 +1142,7 @@ leaks, but a new function that reads other people's data must be revoked or chec
 | `is_engagement_party` | `(e_id uuid)` → `boolean` | open by default | 0100 |  |
 | `is_profile_suspended` | `(target uuid)` → `boolean` | everyone | 5800 | Helper: is a profile suspended? (profile_suspensions is only readable by the person and staff, so policies can't just look.) |
 | `is_staff` | `()` → `boolean` | open by default | 3500 |  |
+| `is_staff_profile` | `(p uuid)` → `boolean` | server only | 9300 | Whether someone (anyone, not just the signed-in member) is staff. |
 | `is_technical_admin` | `()` → `boolean` | open by default | 3500 |  |
 | `job_budget_text` | `(lo numeric, hi numeric, lang text)` → `text` | open by default | 7000 | "Rs 1,000-1,500", "Rs 1,000", or nothing - for alert text. |
 | `job_post_snapshot` | `(post public.job_posts)` → `jsonb` | open by default | 7400 | What the record keeps of a post. |
@@ -1163,7 +1164,7 @@ leaks, but a new function that reads other people's data must be revoked or chec
 | `plan_call_limit` | `(p uuid)` → `integer` | server only | 9000 | This plan year's call allowance with the referral bonus; null = unlimited. |
 | `plan_calls_used` | `(p uuid)` → `integer` | server only | 9000 | Different people whose calls counted this plan year. |
 | `plan_name` | `(p_plan text, p_lang text)` → `text` | open by default | 9000 | Plan names for alert text. |
-| `plan_summary_for` | `(p uuid)` → `jsonb` | server only | 9000 | Where a member stands |
+| `plan_summary_for` | `(p uuid)` → `jsonb` | server only | 9300 | Where a member stands |
 | `plan_window_start` | `(p uuid)` → `timestamptz` | server only | 9000 | Where this person's plan year began: a paid plan's start; on Free the last 12 months, but not before plans began or a paid plan ended. |
 | `plans_started_at` | `()` → `timestamptz` | open by default | 9000 |  |
 | `post_call_deal_review` | `(deal public.call_deals)` → `void` | server only | 6800 | A deal that counts posts its waiting rating as a review (once). |
@@ -1173,7 +1174,7 @@ leaks, but a new function that reads other people's data must be revoked or chec
 | `requeue_stuck_contact_syncs` | `()` → `void` | service_role | 3400 | Anything stuck in 'sending' for over 10 minutes means the function died mid-flight; put it back in the queue (or bury it after 3 tries). |
 | `requeue_stuck_deliveries` | `()` → `void` | service_role | 2500 | Anything stuck in 'sending' for over 10 minutes means the function died mid-flight; put it back in the queue (or bury it after 3 tries). |
 | `round_down_nicely` | `(n numeric)` → `numeric` | open by default | 6900 | Everyone: rounded down, and only while switched on (else null). |
-| `send_plan_reminders` | `()` → `void` | server only | 9000 | Daily: "your plan ends in 7 days", and "your plan ended" - unless the next year is already paid for. |
+| `send_plan_reminders` | `()` → `void` | server only | 9300 | Daily: "your plan ends in 7 days", and "your plan ended" - unless the next year is already paid for. |
 | `send_sms_hook` | `(event jsonb)` → `jsonb` | supabase_auth_admin | 6000 | The "Send SMS" auth hook: no SMS provider yet, so it refuses politely. |
 | `snap_coord` | `(v double precision)` → `double precision` | open by default | 5900 | Snapping: the middle of a ~330 m x ~300 m cell. The same point always lands in the same cell, so asking again never narrows it down. |
 | `staff_lock_post` | `(p_job_post_id uuid)` → `public.job_posts` | server only | 7400 | Staff only, either kind of post; locks the post for the change. |

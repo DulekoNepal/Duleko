@@ -2412,6 +2412,42 @@ plan_payments_read). Only admins confirm or turn down (9000).
 ```
 </details>
 
+### 9300 :: Duleko staff are always on Premium
+
+`20260101009300_staff_always_premium.sql`
+
+- **New functions:** `is_staff_profile`, `plan_payments_not_from_staff`
+- **Replaced functions:** `plan_of`, `plan_summary_for`, `staff_set_plan`, `send_plan_reminders`
+- **Triggers:** `trg_plan_payments_not_from_staff on plan_payments`
+
+<details><summary>What the file says about itself</summary>
+
+```text
+Run after 9200.
+
+Decided on 2026-12-20: Duleko's staff (everyone in staff_roles - today
+Sanjay, Sunil and Dipendra) are on Premium for good. They never pay,
+never pick a plan, and nothing moves them to Free.
+
+  plan_of()           'premium' for staff, whatever worker_plans holds.
+                      Everything Premium brings follows from it, as for
+                      any Premium member: unlimited direct calls, the
+                      Premium badge, listed first in search, and the
+                      featured row on Home (while they offer work).
+  plan_summary_for()  says so ('staff_premium': true, no end date); the
+                      Plans page shows "always on" and no buttons.
+  Paying              a staff member can't send a plan payment.
+  Switching           staff_set_plan won't change a staff member's plan.
+  Reminders           no "your plan ends soon" alert for staff.
+
+Nothing in worker_plans or plan_payments is changed or deleted.
+Someone whose staff role is taken away goes back to whatever
+worker_plans says (Free, normally).
+
+Safe to run more than once.
+```
+</details>
+
 <!-- /GEN:migrations -->
 
 ---

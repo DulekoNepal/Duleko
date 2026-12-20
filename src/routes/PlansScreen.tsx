@@ -61,7 +61,8 @@ const RECENT_MS = 14 * 24 * 60 * 60 * 1000;
  * Worker plans (9000): your plan and calls, the three plans side by
  * side, and - on the website only - paying for one. In the Android app
  * the page shows the same plans with no prices or pay buttons (see
- * CAN_BUY_PLANS). Guests can look at the plans too.
+ * CAN_BUY_PLANS). Guests can look at the plans too. Duleko staff are
+ * always on Premium (9300), so they see the plans with no buttons.
  */
 export function PlansScreen() {
   const { t, lang } = useI18n();
@@ -112,6 +113,8 @@ export function PlansScreen() {
   });
 
   const a = account.data ?? null;
+  // Duleko staff are always on Premium (9300): no buttons to pay or pick.
+  const staff = Boolean(a?.staff_premium);
   const waiting = payments.data?.find((p) => p.status === "reported") ?? null;
   const latest = payments.data?.[0] ?? null;
   const answered =
@@ -160,7 +163,7 @@ export function PlansScreen() {
                     price={price}
                     current={a?.plan === plan}
                     action={
-                      !CAN_BUY_PLANS || plan === "free" ? null : (
+                      !CAN_BUY_PLANS || plan === "free" || staff ? null : (
                         <Button
                           className="w-full"
                           variant={plan === "premium" ? "primary" : "outline"}
@@ -266,7 +269,11 @@ function YourPlan({ account: a }: { account: PlanAccount }) {
             <PlanBadge plan={a.plan} />
           </p>
           <p className="text-xs text-slate-500">
-            {a.ends_at ? t("planUntil", { date: formatDate(dayOf(a.ends_at), lang) }) : t("planFreeForever")}
+            {a.staff_premium
+              ? t("planStaffForever")
+              : a.ends_at
+                ? t("planUntil", { date: formatDate(dayOf(a.ends_at), lang) })
+                : t("planFreeForever")}
           </p>
           {a.next && (
             <p className="mt-0.5 text-xs font-medium text-sky-800">
@@ -308,7 +315,10 @@ function YourPlan({ account: a }: { account: PlanAccount }) {
           )}
           <p className="mt-1.5 text-[11px] text-slate-500">
             {[
-              a.plan === "free" ? t("planCallsSinceFree") : t("planCallsSince", { date: formatDate(dayOf(a.window_start), lang) }),
+              // Staff have no plan year: like Free, a rolling 12 months.
+              a.plan === "free" || a.staff_premium
+                ? t("planCallsSinceFree")
+                : t("planCallsSince", { date: formatDate(dayOf(a.window_start), lang) }),
               a.calls_bonus > 0 ? t("planCallsBonus", { count: formatNumber(a.calls_bonus, lang) }) : null,
             ]
               .filter(Boolean)

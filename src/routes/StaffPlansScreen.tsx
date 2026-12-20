@@ -532,24 +532,33 @@ function ChangePlanCard({ onChanged }: { onChanged: () => void }) {
               <X className="h-4 w-4" aria-hidden />
             </Button>
           </div>
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-[13px] font-medium text-slate-700">{t("staffPlanSetTo")}</span>
-            <Segmented
-              label={t("staffPlanSetTo")}
-              value={plan}
-              onChange={(next) => setPlan(next)}
-              options={PLAN_ORDER.map((p) => ({ value: p, label: t(PLAN_NAME[p]) }))}
-            />
-          </div>
-          <Field label={`${t("staffPlanNote")} (${t("optional")})`} className="mb-0">
-            <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} />
-          </Field>
-          {current.data && !current.data.offers_work && (
-            <Badge tone="muted">{t("communityHiring")}</Badge>
+          {current.data?.staff_premium ? (
+            // Staff are always on Premium (9300); staff_set_plan refuses them.
+            <p className="rounded-xl bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-900">
+              {t("staffPlanStaffFixed")}
+            </p>
+          ) : (
+            <>
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[13px] font-medium text-slate-700">{t("staffPlanSetTo")}</span>
+                <Segmented
+                  label={t("staffPlanSetTo")}
+                  value={plan}
+                  onChange={(next) => setPlan(next)}
+                  options={PLAN_ORDER.map((p) => ({ value: p, label: t(PLAN_NAME[p]) }))}
+                />
+              </div>
+              <Field label={`${t("staffPlanNote")} (${t("optional")})`} className="mb-0">
+                <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} />
+              </Field>
+              {current.data && !current.data.offers_work && (
+                <Badge tone="muted">{t("communityHiring")}</Badge>
+              )}
+              <Button className="w-full" loading={save.isPending} onClick={() => save.mutate()}>
+                {t("staffPlanSave")}
+              </Button>
+            </>
           )}
-          <Button className="w-full" loading={save.isPending} onClick={() => save.mutate()}>
-            {t("staffPlanSave")}
-          </Button>
         </div>
       )}
     </SectionCard>

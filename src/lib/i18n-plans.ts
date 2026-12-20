@@ -29,6 +29,10 @@ export const planStrings = {
   planYoursTitle: ["Your plan", "तपाईंको प्लान"],
   planUntil: ["Until {date}", "{date} सम्म"],
   planFreeForever: ["No end date", "म्याद छैन"],
+  planStaffForever: [
+    "Always on for the Duleko team. Nothing to pay or choose.",
+    "डुलेको टोलीका लागि सधैँ चालु। तिर्नु वा छान्नु पर्दैन।",
+  ],
   planNextPaid: ["Next year paid: {plan} from {date}", "अर्को वर्ष तिरिसकियो: {date} देखि {plan}"],
   planLastEnded: ["Your {plan} plan ended on {date}.", "तपाईंको {plan} प्लान {date} मा सकियो।"],
   planCallsUsed: ["{used} of {limit} direct calls used", "{limit} मध्ये {used} सिधा कल प्रयोग भयो"],
@@ -120,6 +124,10 @@ export const planStrings = {
   planStatusRejected: ["Not found", "भेटिएन"],
   errPlanWaiting: ["You already have a payment being checked.", "तपाईंको एउटा भुक्तानी जाँच हुँदैछ।"],
   errPlanNotForSale: ["That plan can't be bought.", "यो प्लान किन्न मिल्दैन।"],
+  errStaffAlwaysPremium: [
+    "The Duleko team is always on Premium. There's nothing to pay or change.",
+    "डुलेको टोली सधैँ प्रिमियममा हुन्छ। तिर्नु वा बदल्नु पर्दैन।",
+  ],
 
   // ---- Reminders and shortcuts -----------------------------------------
   planNudgeOut: ["Your direct calls for this year are used up", "यो वर्षका तपाईंका सिधा कल सकिए"],
@@ -164,6 +172,10 @@ export const planStrings = {
   staffPlanSave: ["Change plan", "प्लान बदल्नुहोस्"],
   staffPlanSaved: ["{name} is now on {plan}", "{name} अब {plan} मा हुनुहुन्छ"],
   staffPlanNow: ["Now on {plan}", "अहिले {plan} मा"],
+  staffPlanStaffFixed: [
+    "Duleko team members are always on Premium, so their plan can't be changed here.",
+    "डुलेको टोलीका सदस्य सधैँ प्रिमियममा हुनुहुन्छ, त्यसैले उहाँहरूको प्लान यहाँ बदल्न मिल्दैन।",
+  ],
   staffOldFeesTitle: ["Old fee payments to check", "जाँच्न बाँकी पुराना शुल्क भुक्तानी"],
   staffOldFeesHint: [
     "Duleko's fee has ended. These were sent before it did: confirm the ones that arrived (and refund them if you need to), or reject them.",

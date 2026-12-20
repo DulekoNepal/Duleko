@@ -137,6 +137,8 @@ export function errorMessage(error: unknown): string {
     return translateStatic("errPlanWaiting");
   }
   if (message.includes("PLAN_NOT_FOR_SALE")) return translateStatic("errPlanNotForSale");
+  // Staff are always on Premium (9300_staff_always_premium.sql).
+  if (message.includes("STAFF_ALWAYS_PREMIUM")) return translateStatic("errStaffAlwaysPremium");
   if (message.includes("FEE_PAYMENT_TOO_MUCH")) {
     const most = Number((error as { details?: string }).details);
     return translateStatic("errFeeTooMuch").replace("{amount}", Number.isFinite(most) ? `Rs ${most.toLocaleString("en-IN")}` : "");
