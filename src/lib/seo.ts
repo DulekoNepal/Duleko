@@ -16,6 +16,7 @@ const PRIVATE_PREFIXES = [
   "/work",
   "/notifications",
   "/friends",
+  "/community",
   "/chat",
   "/chats",
   "/moderation",

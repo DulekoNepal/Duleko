@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, Loader2, Search, Users, X } from "lucide-react";
+import { Loader2, Search, Users, X } from "lucide-react";
 import { AppHeader, PageContainer } from "@/components/duleko/Layout";
 import { SignInRequiredScreen } from "@/components/duleko/SignInGate";
 import { VerifiedBadge } from "@/components/duleko/VerifiedBadge";
@@ -24,6 +24,7 @@ type KindChoice = "all" | CommunityKind;
  * for members only - the place to find people you know and add them as
  * friends. Skill lists and search show only workers; this shows all.
  * No distances here, just the district and municipality on the profile.
+ * A main tab (Layout's NAV); Home also has a card that opens it.
  */
 export function CommunityScreen() {
   const { t } = useI18n();
@@ -53,19 +54,8 @@ export function CommunityScreen() {
 
   return (
     <>
-      <AppHeader
-        title={t("communityTitle")}
-        back={
-          <button
-            type="button"
-            onClick={() => window.history.back()}
-            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
-            aria-label={t("back")}
-          >
-            <ArrowLeft className="h-5 w-5" />
-          </button>
-        }
-      />
+      {/* A main tab of its own, so no back arrow: the bell shows instead. */}
+      <AppHeader title={t("communityTitle")} />
       <PageContainer className="space-y-3 pt-2 md:pt-5">
         <p className="text-sm text-slate-600">{t("communityBlurb")}</p>
 

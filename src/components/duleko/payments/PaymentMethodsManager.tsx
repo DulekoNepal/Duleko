@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Landmark, Pencil, Plus, Star, Trash2 } from "lucide-react";
+import { Landmark, Pencil, Plus, Star, Trash2, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { ErrorState } from "@/components/ui/states";
@@ -12,7 +12,7 @@ import { useI18n, type StringKey } from "@/lib/i18n";
 import { useToast } from "@/hooks/use-toast";
 import { deletePaymentMethod, listPaymentMethods, makePrimaryPaymentMethod, savePaymentMethod } from "@/lib/queries";
 import { errorMessage } from "@/lib/supabase";
-import { formatNumber } from "@/lib/utils";
+import { cn, formatNumber } from "@/lib/utils";
 import type { PaymentKind, PaymentMethod } from "@/lib/types";
 
 /** Matches the database's limit (payment_methods_before_write). */
@@ -24,12 +24,15 @@ const ADD_LABEL: Record<PaymentKind, StringKey> = {
   khalti: "payKindKhalti",
 };
 
+/** An edit / make main / remove button along a card's foot. */
+const ACTION = "h-8 gap-1.5 px-2.5 text-[13px] active:enabled:scale-100";
+
 /** The react-query key for someone's accounts - or Duleko's, for null. */
 export function paymentMethodsKey(owner: string | null) {
   return ["payment-methods", owner ?? "duleko"] as const;
 }
 
-/** One dashed "add" tile per kind: bank, eSewa, Khalti. */
+/** One tile per kind - bank, eSewa, Khalti - for a first account. */
 export function AddPaymentTiles({ onAdd }: { onAdd: (kind: PaymentKind) => void }) {
   const { t } = useI18n();
   // Three across once there's room for them, stacked in a narrow column.
@@ -42,22 +45,70 @@ export function AddPaymentTiles({ onAdd }: { onAdd: (kind: PaymentKind) => void 
             type="button"
             onClick={() => onAdd(kind)}
             aria-label={`${t("payAdd")}: ${t(ADD_LABEL[kind])}`}
-            className="flex min-h-14 items-center gap-2.5 rounded-xl border-2 border-dashed border-slate-300 bg-surface px-3 py-2 text-left transition-colors hover:border-brand-400 hover:bg-brand-50/60"
+            className={cn(
+              "group flex h-14 items-center gap-2.5 rounded-xl border border-slate-200 bg-surface px-3 text-left shadow-sm transition-all duration-200",
+              "hover:-translate-y-px hover:border-brand-300 hover:shadow-md",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600",
+            )}
           >
             {kind === "bank" ? (
               <>
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
                   <Landmark className="h-4.5 w-4.5" aria-hidden />
                 </span>
-                <span className="min-w-0 flex-1 text-sm font-semibold text-slate-800">{t(ADD_LABEL[kind])}</span>
+                <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-800">{t(ADD_LABEL[kind])}</span>
               </>
             ) : (
               // The wallet's own logo already says which it is.
               <span className="min-w-0 flex-1">
-                <BankLogo kind={kind} size={30} />
+                <BankLogo kind={kind} size={30} className="ring-0" />
               </span>
             )}
-            <Plus className="h-4 w-4 shrink-0 text-brand-700" aria-hidden />
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition-colors group-hover:bg-brand-700 group-hover:text-white">
+              <Plus className="h-4 w-4" aria-hidden />
+            </span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The grid's last cell, beside the cards: add another bank account or
+ * wallet, as big as a card so the grid stays even.
+ */
+function AddPaymentCard({ onAdd }: { onAdd: (kind: PaymentKind) => void }) {
+  const { t } = useI18n();
+  const chip = cn(
+    "inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-surface px-3 text-sm font-semibold text-slate-800 shadow-sm transition-all duration-200",
+    "hover:-translate-y-px hover:border-brand-300 hover:shadow-md",
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600",
+  );
+  return (
+    <div className="flex min-h-44 flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/60 px-4 py-5 text-center">
+      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-50 text-brand-700 ring-4 ring-brand-50/50">
+        <Plus className="h-5 w-5" aria-hidden />
+      </span>
+      <p className="mt-2.5 text-sm font-semibold text-slate-900">{t("payAddTitle")}</p>
+      <p className="mt-0.5 text-xs text-slate-500">{t("payAddHint")}</p>
+      <div className="mt-3.5 flex flex-wrap justify-center gap-2">
+        {PAYMENT_KINDS.map((kind) => (
+          <button
+            key={kind}
+            type="button"
+            onClick={() => onAdd(kind)}
+            aria-label={`${t("payAdd")}: ${t(ADD_LABEL[kind])}`}
+            className={cn(chip, kind !== "bank" && "px-2")}
+          >
+            {kind === "bank" ? (
+              <>
+                <Landmark className="h-4 w-4 text-brand-700" aria-hidden />
+                {t("payFormBank")}
+              </>
+            ) : (
+              <BankLogo kind={kind} size={26} className="ring-0" />
+            )}
           </button>
         ))}
       </div>
@@ -135,8 +186,8 @@ export function PaymentMethodsManager({
   }
   if (methods.isPending) {
     return (
-      <div className="grid grid-cols-1 gap-3 @2xl:grid-cols-2">
-        <div className="skeleton h-40 rounded-2xl" />
+      <div className="grid grid-cols-1 gap-3 @xl:grid-cols-2">
+        <div className="skeleton h-44 rounded-2xl" />
       </div>
     );
   }
@@ -147,18 +198,22 @@ export function PaymentMethodsManager({
   return (
     <>
       {rows.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/60 p-4">
-          <p className="text-sm font-semibold text-slate-900">{emptyTitle ?? t("payEmptyTitle")}</p>
-          <p className="mt-0.5 text-xs leading-relaxed text-slate-500">{emptyText ?? t("payEmptyText")}</p>
+        <div className="rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/60 px-4 py-6 text-center">
+          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-700 ring-4 ring-brand-50/50">
+            <Wallet className="h-6 w-6" aria-hidden />
+          </span>
+          <p className="mt-3 text-sm font-semibold text-slate-900">{emptyTitle ?? t("payEmptyTitle")}</p>
+          <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-slate-500">{emptyText ?? t("payEmptyText")}</p>
           {canEdit && (
-            <div className="mt-3">
+            <div className="mx-auto mt-4 max-w-2xl text-left">
               <AddPaymentTiles onAdd={open} />
             </div>
           )}
         </div>
       ) : (
-        <div className="space-y-4">
-          <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-2">
+        <div className="space-y-3">
+          {/* Two across once each card has room for its number and QR. */}
+          <div className="grid grid-cols-1 gap-3 @xl:grid-cols-2">
             {rows.map((method) => (
               <PaymentCard
                 key={method.id}
@@ -166,7 +221,7 @@ export function PaymentMethodsManager({
                 actions={
                   canEdit ? (
                     <>
-                      <Button variant="outline" size="sm" onClick={() => setForm({ existing: method, kind: method.kind })}>
+                      <Button variant="ghost" size="sm" className={ACTION} onClick={() => setForm({ existing: method, kind: method.kind })}>
                         <Pencil className="h-3.5 w-3.5" aria-hidden />
                         {t("payEdit")}
                       </Button>
@@ -174,6 +229,7 @@ export function PaymentMethodsManager({
                         <Button
                           variant="ghost"
                           size="sm"
+                          className={ACTION}
                           loading={makePrimary.isPending && makePrimary.variables?.id === method.id}
                           onClick={() => makePrimary.mutate(method)}
                         >
@@ -184,7 +240,7 @@ export function PaymentMethodsManager({
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="text-slate-500 hover:bg-red-50 hover:text-red-600"
+                        className={cn(ACTION, "ml-auto text-slate-500 hover:bg-red-50 hover:text-red-600")}
                         onClick={() => setRemoving(method)}
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden />
@@ -195,17 +251,10 @@ export function PaymentMethodsManager({
                 }
               />
             ))}
+            {canEdit && rows.length < MAX_PAYMENT_METHODS && <AddPaymentCard onAdd={open} />}
           </div>
 
-          {canEdit &&
-            (rows.length < MAX_PAYMENT_METHODS ? (
-              <div>
-                <p className="mb-2 text-xs font-semibold text-slate-500">{t("payAddTitle")}</p>
-                <AddPaymentTiles onAdd={open} />
-              </div>
-            ) : (
-              <p className="text-xs text-slate-500">{t("payLimitReached")}</p>
-            ))}
+          {canEdit && rows.length >= MAX_PAYMENT_METHODS && <p className="text-xs text-slate-500">{t("payLimitReached")}</p>}
         </div>
       )}
 

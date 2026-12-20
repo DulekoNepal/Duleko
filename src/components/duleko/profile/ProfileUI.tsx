@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import {
   BadgeCheck,
+  Briefcase,
+  CalendarCheck,
   CalendarDays,
+  ChevronRight,
   Clock,
   ExternalLink,
   FileText,
@@ -10,8 +14,10 @@ import {
   Pencil,
   Star,
   Trash2,
+  X,
   type LucideIcon,
 } from "lucide-react";
+import { useCalendarNames, WEEKDAY_SHORT } from "@/components/duleko/AvailabilityCalendar";
 import { SkillTile } from "@/components/duleko/SkillIcon";
 import { VerifiedBadge, verificationTier, type VerificationTier } from "@/components/duleko/VerifiedBadge";
 import { DulekoCover } from "./DulekoCover";
@@ -22,7 +28,7 @@ import { PhotoLightbox } from "@/components/ui/photo-lightbox";
 import { coverPlacesFor } from "@/lib/cover-places";
 import { useI18n } from "@/lib/i18n";
 import type { AvailabilityDay, Certificate, PlanId, Profile, Skill, UserSkillDetail } from "@/lib/types";
-import { cn, formatDate, formatMoney, formatNumber, locationShort, skillName } from "@/lib/utils";
+import { addDays, cn, formatDate, formatMoney, formatNumber, locationShort, skillName, toDateKey, todayKey } from "@/lib/utils";
 
 /**
  * The pieces both profile pages are built from - your own (/profile) and
@@ -371,9 +377,11 @@ export function StickyTabBar<T extends string>({
                 onKeyDown={(e) => onKeyDown(e, index)}
                 className={cn(
                   "min-w-0 truncate rounded-xl py-2 font-semibold transition-all duration-200",
-                  // Five tabs on a phone: each as wide as its word, so a long
-                  // one isn't cut short to keep them all equal.
-                  tabs.length > 4 ? "flex-auto px-1.5 text-[12px] sm:flex-1 sm:px-2 sm:text-[13px]" : "flex-1 px-2 text-[13px]",
+                  // Five tabs on a phone, or four on a small one: each as wide
+                  // as its word, so a long one isn't cut short to keep them all equal.
+                  tabs.length > 4
+                    ? "flex-auto px-1.5 text-[12px] sm:flex-1 sm:px-2 sm:text-[13px]"
+                    : "flex-1 px-2 text-[13px] max-[379px]:flex-auto max-[379px]:px-1 max-[379px]:text-[12px]",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600",
                   selected
                     ? "bg-surface text-slate-900 shadow-sm ring-1 ring-slate-200/80 dark:bg-slate-200"
@@ -628,36 +636,167 @@ export function CertificateList({
   );
 }
 
-/** "5 days marked busy", what that means, and the next few busy dates. */
+/** A run of busy days back to back: days you marked, or one job's days. */
+interface BusyStretch {
+  jobId: string | null;
+  days: string[];
+}
+
+/** Busy days from today on, joined into stretches - "16-18 Poush" is one entry, not three. */
+function busyStretches(days: AvailabilityDay[]): BusyStretch[] {
+  const today = todayKey();
+  const booked = days.filter((d) => d.status === "booked" && d.day >= today).sort((a, b) => a.day.localeCompare(b.day));
+  const out: BusyStretch[] = [];
+  for (const d of booked) {
+    const last = out[out.length - 1];
+    const lastDay = last?.days[last.days.length - 1];
+    const follows = lastDay && toDateKey(addDays(new Date(`${lastDay}T00:00:00`), 1)) === d.day;
+    if (last && follows && last.jobId === (d.engagement_id ?? null)) last.days.push(d.day);
+    else out.push({ jobId: d.engagement_id ?? null, days: [d.day] });
+  }
+  return out;
+}
+
+/**
+ * "10 days marked busy" and what's coming up, a stretch per row: when, how
+ * long, how soon. On your own profile a row clears with one tap, and a
+ * job's row opens that job.
+ */
 export function BusyDaysSummary({
   days,
   emptyText,
   hint,
+  onClear,
+  linkJobs = false,
+  limit = 6,
 }: {
   days: AvailabilityDay[];
   emptyText: string;
-  hint: string;
+  hint?: string;
+  /** Your own profile: marks every day of a stretch free again. */
+  onClear?: (days: string[]) => void;
+  /** Your own profile: a job's row links to it on My Work. */
+  linkJobs?: boolean;
+  limit?: number;
 }) {
   const { t, lang } = useI18n();
-  const busy = days.filter((d) => d.status === "booked");
-  const upcoming = [...busy].sort((a, b) => a.day.localeCompare(b.day)).slice(0, 6);
+  const { partsOf, monthName, monthShort } = useCalendarNames();
+  const busyCount = days.filter((d) => d.status === "booked" && d.day >= todayKey()).length;
+  const stretches = busyStretches(days);
+  const shown = stretches.slice(0, limit);
+  const laterDays = stretches.slice(limit).reduce((sum, s) => sum + s.days.length, 0);
+  const thisYear = partsOf(new Date()).year;
+  const todayMs = new Date(`${todayKey()}T00:00:00`).getTime();
+
+  // "Wed 8 Poush", or "Wed 8 – Thu 9 Poush", or "Fri 30 Poush – Sun 2 Magh".
+  const span = (from: string, to: string) => {
+    const a = new Date(`${from}T00:00:00`);
+    const b = new Date(`${to}T00:00:00`);
+    const pa = partsOf(a);
+    const pb = partsOf(b);
+    const day = (d: Date, p: { day: number }) => `${WEEKDAY_SHORT[lang][d.getDay()]} ${formatNumber(p.day, lang)}`;
+    const month = (p: { month: number; year: number }) =>
+      `${monthName(p.month)}${p.year !== thisYear ? ` ${formatNumber(p.year, lang)}` : ""}`;
+    if (from === to) return `${day(a, pa)} ${month(pa)}`;
+    if (pa.month === pb.month && pa.year === pb.year) return `${day(a, pa)} – ${day(b, pb)} ${month(pb)}`;
+    return `${day(a, pa)} ${month(pa)} – ${day(b, pb)} ${month(pb)}`;
+  };
+  const soon = (from: string) => {
+    const n = Math.round((new Date(`${from}T00:00:00`).getTime() - todayMs) / 86_400_000);
+    if (n <= 0) return t("dayToday");
+    if (n === 1) return t("calendarTomorrow");
+    return t("calendarInDays", { count: formatNumber(n, lang) });
+  };
+
   return (
     <>
       <p className="text-sm font-semibold text-slate-900">
-        {busy.length > 0 ? t("daysMarkedBusy", { count: formatNumber(busy.length, lang) }) : emptyText}
+        {busyCount === 1
+          ? t("daysMarkedBusyOne")
+          : busyCount > 0
+            ? t("daysMarkedBusy", { count: formatNumber(busyCount, lang) })
+            : emptyText}
       </p>
-      <p className="mt-1 text-xs leading-relaxed text-slate-500">{hint}</p>
-      {upcoming.length > 0 && (
-        <div className="mt-3.5">
-          <h4 className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">{t("profileBusyUpcoming")}</h4>
-          <ul className="flex flex-wrap gap-1.5">
-            {upcoming.map((d) => (
-              <li key={d.day} className="rounded-full bg-slate-800 px-2.5 py-1 text-xs font-semibold text-surface">
-                {formatDate(d.day, lang)}
-              </li>
-            ))}
+      {hint && <p className="mt-1 text-xs leading-relaxed text-slate-500">{hint}</p>}
+
+      {shown.length === 0 ? (
+        onClear && (
+          <div className="mt-3.5 flex items-start gap-3 rounded-xl bg-brand-50 px-3.5 py-3">
+            <CalendarCheck className="mt-0.5 h-5 w-5 shrink-0 text-brand-700" aria-hidden />
+            <p className="text-xs leading-relaxed text-brand-800">{t("calendarEmptyHint")}</p>
+          </div>
+        )
+      ) : (
+        <>
+          <h4 className="mb-1 mt-4 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            {t("profileBusyUpcoming")}
+          </h4>
+          <ul className="divide-y divide-slate-100">
+            {shown.map((s) => {
+              const first = s.days[0];
+              const last = s.days[s.days.length - 1];
+              const p = partsOf(new Date(`${first}T00:00:00`));
+              const job = s.jobId != null;
+              // "Busy" on your own calendar (you marked it), "Booked" on someone else's.
+              const title = job ? t("calendarJobConfirmed") : onClear ? t("busyShort") : t("bookedDay");
+              return (
+                <li key={first} className="flex items-center gap-3 py-2.5">
+                  <div
+                    className={cn(
+                      "flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl leading-none",
+                      job ? "bg-amber-100 text-amber-900 dark:bg-amber-200" : "bg-slate-800 text-surface dark:bg-slate-300 dark:text-slate-900",
+                    )}
+                  >
+                    <span className="text-base font-bold tabular-nums">{formatNumber(p.day, lang)}</span>
+                    <span className="mt-1 text-[10px] font-semibold uppercase tracking-wide opacity-80">
+                      {monthShort(p.month)}
+                    </span>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+                      {job && <Briefcase className="h-3.5 w-3.5 shrink-0 text-amber-700" aria-hidden />}
+                      <span className="truncate">{title}</span>
+                      {s.days.length > 1 && (
+                        <span className="shrink-0 rounded-full bg-slate-100 px-1.5 text-[11px] font-semibold leading-5 text-slate-600">
+                          {t("calendarDays", { count: formatNumber(s.days.length, lang) })}
+                        </span>
+                      )}
+                    </p>
+                    <p className="mt-0.5 truncate text-xs text-slate-500">
+                      {span(first, last)} · <span className="text-slate-600">{soon(first)}</span>
+                    </p>
+                  </div>
+                  {job && linkJobs ? (
+                    <Link
+                      to="/work"
+                      search={{ role: "worker", job: s.jobId! }}
+                      aria-label={t("calendarOpenJob")}
+                      title={t("calendarOpenJob")}
+                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                    >
+                      <ChevronRight className="h-4 w-4" aria-hidden />
+                    </Link>
+                  ) : !job && onClear ? (
+                    <button
+                      type="button"
+                      onClick={() => onClear(s.days)}
+                      aria-label={`${t("calendarMarkFree")}: ${span(first, last)}`}
+                      title={t("calendarMarkFree")}
+                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                    >
+                      <X className="h-4 w-4" aria-hidden />
+                    </button>
+                  ) : null}
+                </li>
+              );
+            })}
           </ul>
-        </div>
+          {laterDays > 0 && (
+            <p className="mt-1 border-t border-slate-100 pt-2.5 text-xs text-slate-500">
+              {t("calendarMoreLater", { count: formatNumber(laterDays, lang) })}
+            </p>
+          )}
+        </>
       )}
     </>
   );

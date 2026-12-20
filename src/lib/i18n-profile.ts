@@ -78,6 +78,19 @@ export const profileStrings = {
 
   // ---- calendar --------------------------------------------------------
   profileBusyUpcoming: ["Next busy days", "आगामी व्यस्त दिन"],
+  daysMarkedBusyOne: ["1 day marked busy", "१ दिन व्यस्त चिन्ह लगाइएको"],
+  calendarJob: ["Job", "काम"],
+  calendarJobConfirmed: ["Confirmed job", "पक्का भएको काम"],
+  calendarDays: ["{count} days", "{count} दिन"],
+  calendarTomorrow: ["Tomorrow", "भोलि"],
+  calendarInDays: ["In {count} days", "{count} दिनपछि"],
+  calendarMarkFree: ["Mark free again", "फेरि खाली बनाउनुहोस्"],
+  calendarOpenJob: ["Open this job", "यो काम खोल्नुहोस्"],
+  calendarMoreLater: ["{count} more busy days after these", "यसपछि थप {count} दिन व्यस्त"],
+  calendarEmptyHint: [
+    "Can't work on a day? Tap it on the calendar and people who want to hire you will see it as busy.",
+    "कुनै दिन काम गर्न सक्नुहुन्न? क्यालेन्डरमा त्यो दिन थिच्नुहोस्, अनि काममा लगाउन खोज्नेहरूले त्यो दिन व्यस्त देख्नेछन्।",
+  ],
 
   // ---- settings --------------------------------------------------------
   profileHelpAbout: ["Help & about", "सहायता र जानकारी"],

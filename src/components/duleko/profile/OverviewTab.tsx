@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Award, Briefcase, Camera, GraduationCap, Cake, IdCard, Info, MapPin, Pencil, Phone, Plus, Trash2, type LucideIcon } from "lucide-react";
 import { SectionCard } from "@/components/duleko/ProfileParts";
+import { SkillTile } from "@/components/duleko/SkillIcon";
 import { KycProfileCard } from "@/components/duleko/kyc/KycParts";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -10,21 +11,16 @@ import { useToast } from "@/hooks/use-toast";
 import { useI18n, type StringKey } from "@/lib/i18n";
 import { removeCertificate } from "@/lib/queries";
 import { errorMessage } from "@/lib/supabase";
-import type { Certificate } from "@/lib/types";
-import { cn, formatNumber, locationLine } from "@/lib/utils";
+import type { Certificate, UserSkillDetail } from "@/lib/types";
+import { cn, formatMoney, formatNumber, locationLine, skillName } from "@/lib/utils";
 import type { EditorKind } from "./ProfileEditors";
 import { PhotoPicker, type PhotoUpload } from "./ProfileHero";
 import {
   AboutText,
   CertificateList,
   EmptyPrompt,
-  FACT_LIST,
-  Fact,
-  ProfileColumn,
-  ProfileColumns,
   SectionAction,
   SectionSkeleton,
-  SkillRateList,
 } from "./ProfileUI";
 import { useMyProfileData } from "./use-my-profile-data";
 
@@ -34,31 +30,45 @@ const CALL_RULE_LABEL: Record<string, StringKey> = {
   friends: "callFriends",
 };
 
+/** The soft inset tile skills and facts sit in. */
+const TILE = "min-w-0 rounded-xl bg-slate-50 ring-1 ring-inset ring-slate-200/70";
+
 /**
  * Your profile as a page of sections, in the order people read one: the
- * intro, the work you do and what it costs, then the facts. On a wide
- * screen the facts sit in a column beside the rest. Reviews open from the
- * header's Rating and Reviews numbers instead (ReviewsDialog).
+ * intro, the work you do and what it costs, then the facts. What's left to
+ * do comes first, side by side on a wide screen; below it the facts sit in
+ * a column beside the rest. Reviews open from the header's Rating and
+ * Reviews numbers instead (ReviewsDialog).
  */
 export function OverviewTab({ onEdit, avatar }: { onEdit: (kind: EditorKind) => void; avatar: PhotoUpload }) {
   return (
-    <div className="space-y-3 md:space-y-4">
-      <FinishProfileCard onEdit={onEdit} avatar={avatar} />
-      <KycProfileCard />
+    <div className="flex flex-col gap-3 md:gap-4">
+      {/* Either card may be gone (done, or already verified): the other then takes the row. */}
+      <div className="grid grid-cols-1 gap-3 empty:hidden md:gap-4 @3xl:grid-cols-2 @3xl:[&>*:only-child]:col-span-2">
+        <FinishProfileCard onEdit={onEdit} avatar={avatar} />
+        <KycProfileCard />
+      </div>
 
-      <ProfileColumns>
-        <ProfileColumn>
-          <AboutCard onEdit={onEdit} className="order-1 @3xl:order-none" />
-          <SkillsCard onEdit={onEdit} className="order-3 @3xl:order-none" />
-        </ProfileColumn>
-        <ProfileColumn>
-          <DetailsCard onEdit={onEdit} className="order-2 @3xl:order-none" />
+      {/* Phone: one column. Tablet: About and Skills full width, the facts and
+          certificates side by side under them. Wide: the facts in a column of
+          their own beside the rest. */}
+      <div className="grid grid-cols-1 gap-3 md:gap-4 @2xl:grid-cols-2 @2xl:items-start @3xl:grid-cols-[minmax(0,7fr)_minmax(0,4fr)]">
+        <div className={COLUMN}>
+          <AboutCard onEdit={onEdit} className="order-1 @2xl:col-span-2 @3xl:order-none" />
+          <SkillsCard onEdit={onEdit} className="order-2 @2xl:col-span-2 @3xl:order-none" />
+        </div>
+        <div className={COLUMN}>
+          {/* With no certificates the facts take the tablet row alone. */}
+          <DetailsCard onEdit={onEdit} className="order-3 @2xl:last:col-span-2 @3xl:order-none" />
           <CertificatesCard className="order-4 @3xl:order-none" />
-        </ProfileColumn>
-      </ProfileColumns>
+        </div>
+      </div>
     </div>
   );
 }
+
+/** Each column's cards join the outer grid until it's wide enough for two real columns. */
+const COLUMN = "contents @3xl:flex @3xl:min-w-0 @3xl:flex-col @3xl:gap-4";
 
 // ---------------------------------------------------------------------
 
@@ -198,9 +208,49 @@ function SkillsCard({ onEdit, className }: { onEdit: (kind: EditorKind) => void;
         ) : list.length === 0 ? (
           <EmptyPrompt icon={Plus} title={t("addYourSkills")} hint={t("noSkillsYetProfileHint")} onClick={() => onEdit("skills")} />
         ) : (
-          <SkillRateList skills={list} onRateMissing={() => onEdit("skills")} />
+          <SkillGrid skills={list} onRateMissing={() => onEdit("skills")} />
         )}
       </SectionCard>
+    </div>
+  );
+}
+
+/**
+ * Your skills as tiles, each with its price: one column on a phone, two
+ * once the card has room. A missing price is a shortcut to set one.
+ */
+function SkillGrid({ skills, onRateMissing }: { skills: UserSkillDetail[]; onRateMissing: () => void }) {
+  const { t, lang } = useI18n();
+  return (
+    <div className="@container">
+      <ul className="grid grid-cols-1 gap-2 @md:grid-cols-2">
+        {skills.map((s) => {
+          const label = s.id === "other" && s.custom_label ? s.custom_label : skillName(s, lang);
+          return (
+            <li key={s.id} className={cn(TILE, "flex items-center gap-3 p-2.5")}>
+              <SkillTile skillId={s.id} category={s.category} className="h-10 w-10" />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold text-slate-900">{label}</p>
+                {s.custom_note && <p className="line-clamp-2 text-xs text-slate-500">{s.custom_note}</p>}
+              </div>
+              {s.rate_amount != null ? (
+                <p className="shrink-0 text-right leading-tight">
+                  <span className="block text-sm font-bold tabular-nums text-brand-800">{formatMoney(s.rate_amount, lang)}</span>
+                  {s.rate_unit && <span className="block text-[11px] text-slate-500">/ {s.rate_unit}</span>}
+                </p>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onRateMissing}
+                  className="shrink-0 rounded-full border border-dashed border-slate-300 px-2.5 py-1 text-[11px] font-semibold text-slate-500 transition-colors hover:border-brand-400 hover:bg-brand-50 hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+                >
+                  {t("rateNotSet")}
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }
@@ -231,17 +281,19 @@ function DetailsCard({ onEdit, className }: { onEdit: (kind: EditorKind) => void
       className={className}
       action={<SectionAction label={t("edit")} onClick={() => onEdit("details")} />}
     >
-      <dl className={FACT_LIST}>
-        <Fact icon={MapPin} label={t("whereYouAre")}>
+      {/* Place and phone take the full width; the short facts pair up, and an
+          odd one out (the last, after two wide ones) spans the row. */}
+      <dl className="grid grid-cols-2 gap-2 [&>*:last-child:nth-child(odd)]:col-span-2">
+        <FactTile icon={MapPin} label={t("whereYouAre")} wide>
           {place || notAdded(t("profileItemLocation"))}
-        </Fact>
-        <Fact icon={Phone} label={t("phoneNumber")}>
+        </FactTile>
+        <FactTile icon={Phone} label={t("phoneNumber")} wide>
           {contact.data?.phone ? (
             <>
-              <span className="tabular-nums">{contact.data.phone}</span>
-              {contact.data.alt_phone && (
-                <span className="block tabular-nums text-slate-600">{contact.data.alt_phone}</span>
-              )}
+              <span className="flex flex-wrap gap-x-3 tabular-nums">
+                <span>{contact.data.phone}</span>
+                {contact.data.alt_phone && <span className="text-slate-600">{contact.data.alt_phone}</span>}
+              </span>
               <span className="mt-0.5 block text-xs font-normal text-slate-500">
                 {t("profilePhoneSeenBy", { who: t(CALL_RULE_LABEL[profile.call_permission] ?? "callEveryone") })}
               </span>
@@ -251,22 +303,46 @@ function DetailsCard({ onEdit, className }: { onEdit: (kind: EditorKind) => void
           ) : (
             notAdded(t("profileItemPhone"))
           )}
-        </Fact>
+        </FactTile>
         {profile.education && (
-          <Fact icon={GraduationCap} label={t("highestEducation")}>
+          <FactTile icon={GraduationCap} label={t("highestEducation")}>
             {profile.education}
-          </Fact>
+          </FactTile>
         )}
         {profile.age != null && (
-          <Fact icon={Cake} label={t("age")}>
+          <FactTile icon={Cake} label={t("age")}>
             {t("yearsOld", { count: formatNumber(profile.age, lang) })}
-          </Fact>
+          </FactTile>
         )}
-        <Fact icon={IdCard} label={t("memberId")}>
+        <FactTile icon={IdCard} label={t("memberId")}>
           <span className="font-mono text-[13px] tracking-wide">{profile.member_no}</span>
-        </Fact>
+        </FactTile>
       </dl>
     </SectionCard>
+  );
+}
+
+/** One fact as a small tile, in DetailsCard's grid. `wide` takes the whole row. */
+function FactTile({
+  icon: Icon,
+  label,
+  wide = false,
+  children,
+}: {
+  icon: LucideIcon;
+  label: string;
+  wide?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={cn(TILE, "px-3 py-2.5", wide && "col-span-2")}>
+      <dt className="flex min-w-0 items-start gap-1.5 text-xs leading-4 text-slate-500">
+        <Icon className="h-3.5 w-3.5 shrink-0 translate-y-px text-slate-400" aria-hidden />
+        {/* Wraps on a narrow phone rather than cutting "Highest education" short. */}
+        <span className="min-w-0">{label}</span>
+      </dt>
+      <dd className="mt-1 break-words text-sm font-semibold text-slate-900">{children}</dd>
+    </div>
   );
 }
 

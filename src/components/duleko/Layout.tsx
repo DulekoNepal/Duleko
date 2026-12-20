@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Bell, Briefcase, Globe, Home, MessageSquare, Moon, Sun, User } from "lucide-react";
+import { Bell, Briefcase, Globe, Home, MessageSquare, Moon, Sun, User, Users } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Avatar } from "@/components/ui/avatar";
 import { useI18n } from "@/lib/i18n";
@@ -190,9 +190,11 @@ export function PageContainer({ children, className }: { children: React.ReactNo
 // The search bar at the top of Home/Search is enough on its own - no separate
 // nav item for it (it's still reachable via /search, just not pinned here).
 // Alerts is the bell in the headers (AlertsBellButton), not a tab.
+// Community (8900) sits in the middle: everyone on Duleko, members only.
 const NAV = [
   { to: "/home", key: "navHome", icon: Home },
   { to: "/work", key: "navMyWork", icon: Briefcase },
+  { to: "/community", key: "navCommunity", icon: Users },
   { to: "/chats", key: "navMessages", icon: MessageSquare },
   { to: "/profile", key: "navProfile", icon: User },
 ] as const;
@@ -366,9 +368,10 @@ export function BottomNav() {
 /**
  * Tablets and up: a top navigation bar replaces the phone's bottom tab bar.
  * Its edges line up with the page content (PAGE_WIDTH), not the window.
- * The four sections sit in one pill track in the middle, the active one
- * raised; on the right are theme + language, the bell, and either your
- * photo (signed in) or a Sign in button (guests). From lg the track sits
+ * The five sections sit in one pill track in the middle, the active one
+ * raised (below lg only the active one shows its name); on the right are
+ * theme + language, the bell, and either your photo (signed in) or a
+ * Sign in button (guests). From lg the track sits
  * in the exact middle (a 1fr | auto | 1fr grid). Sticky in the page flow,
  * so nothing needs padding to clear it; screen headers become plain title
  * rows beneath it (see AppHeader).
@@ -423,11 +426,12 @@ export function TopNav() {
                   key={to}
                   to={to}
                   aria-current={active ? "page" : undefined}
+                  title={active ? undefined : t(key)}
                   className={cn(
-                    "relative flex h-9 items-center gap-2 rounded-full px-3.5 text-sm outline-none transition-all duration-200 focus-visible:ring-2 focus-visible:ring-brand-500 lg:px-4",
+                    "relative flex h-9 items-center gap-2 rounded-full text-sm outline-none transition-all duration-200 focus-visible:ring-2 focus-visible:ring-brand-500 lg:px-4",
                     active
-                      ? "bg-surface font-semibold text-slate-900 shadow-sm ring-1 ring-slate-200/80"
-                      : "font-medium text-slate-500 hover:text-slate-900",
+                      ? "bg-surface px-3.5 font-semibold text-slate-900 shadow-sm ring-1 ring-slate-200/80"
+                      : "px-2.5 font-medium text-slate-500 hover:text-slate-900",
                   )}
                 >
                   {photo ? (
@@ -439,7 +443,10 @@ export function TopNav() {
                       aria-hidden
                     />
                   )}
-                  <span className="whitespace-nowrap">{t(key)}</span>
+                  {/* Five labels don't fit beside the logo on a tablet:
+                      there only the open section is named, the rest are
+                      icons (the name stays for screen readers and hover). */}
+                  <span className={cn("whitespace-nowrap", !active && "sr-only lg:not-sr-only")}>{t(key)}</span>
                   {badge > 0 && (
                     <span className="min-w-[18px] rounded-full bg-red-500 px-1.5 text-center text-[10px] font-bold leading-[18px] text-white">
                       {formatNumber(badge > 9 ? "9+" : badge, lang)}
@@ -460,7 +467,7 @@ export function TopNav() {
             <button
               type="button"
               onClick={requestSignIn}
-              className="inline-flex h-9 items-center rounded-full bg-brand-700 px-4 text-sm font-semibold text-white shadow-sm transition-colors duration-200 hover:bg-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
+              className="inline-flex h-9 items-center whitespace-nowrap rounded-full bg-brand-700 px-4 text-sm font-semibold text-white shadow-sm transition-colors duration-200 hover:bg-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
             >
               {t("signIn")}
             </button>

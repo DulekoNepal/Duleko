@@ -43,6 +43,7 @@ export const communityStrings = {
   setupSaved: ["Saved. You can change this in Settings.", "सुरक्षित भयो। यो सेटिङमा बदल्न सकिन्छ।"],
 
   // ---- Duleko community ----------------------------------------------------
+  navCommunity: ["Community", "समुदाय"],
   communityTitle: ["Duleko community", "डुलेको समुदाय"],
   communityBlurb: [
     "Everyone on Duleko, hiring and working. Find people you know and add them as friends.",

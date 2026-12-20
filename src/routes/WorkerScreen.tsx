@@ -781,7 +781,7 @@ export function WorkerScreen() {
                 )}
               </SectionCard>
 
-              <section className="rounded-2xl border border-slate-200 bg-surface p-3 shadow-sm sm:p-4 @3xl:order-1">
+              <section className="rounded-2xl border border-slate-200 bg-surface p-3.5 shadow-sm sm:p-5 @3xl:order-1">
                 {availability.isPending ? (
                   <div className="skeleton h-80 rounded-xl" />
                 ) : (
