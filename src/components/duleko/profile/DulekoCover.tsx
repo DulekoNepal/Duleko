@@ -1,7 +1,8 @@
-import { useId } from "react";
-import { Check, ShieldCheck, type LucideIcon } from "lucide-react";
+import { useEffect, useId, useState } from "react";
+import { Camera, Check, ShieldCheck, type LucideIcon } from "lucide-react";
 import { skillIconFor } from "@/components/duleko/SkillIcon";
 import { CHECK_PATH, SEAL_PATH, type VerificationTier } from "@/components/duleko/VerifiedBadge";
+import { coverPhotoUrl, coverPlaceName, type CoverPlace } from "@/lib/cover-places";
 import { useI18n } from "@/lib/i18n";
 import { sunAt, useMinute } from "@/lib/sun";
 import type { Skill } from "@/lib/types";
@@ -140,6 +141,8 @@ const DAY: Scene = {
 
 /** The light at one moment, worked out from where the sun is. */
 interface Light {
+  /** The sun's height in degrees (negative once it has set). */
+  elevation: number;
   /** 0 in the dark, 1 in full daylight. */
   day: number;
   /** How much sunrise or sunset colour is in the sky, 0 to 1. */
@@ -169,10 +172,11 @@ function skyPoint(hourAngle: number, elevation: number) {
   return { x: Math.min(470, Math.max(90, 280 - (hourAngle / 90) * 165)), y: 106 - up * 68 };
 }
 
-function lightAt(date: Date): Light {
-  const { elevation, hourAngle } = sunAt(date);
+function lightAt(date: Date, place?: { lat: number; lon: number }): Light {
+  const { elevation, hourAngle } = sunAt(date, place);
   const moonAngle = hourAngle > 0 ? hourAngle - 180 : hourAngle + 180;
   return {
+    elevation,
     day: smooth(-8, 22, elevation),
     golden: Math.max(0, 1 - Math.abs(elevation - 2) / 10) * 0.9,
     stars: 1 - smooth(-14, -3, elevation),
@@ -1213,6 +1217,251 @@ function StaffLake({ ink, light }: { ink: Ink; light: Light }) {
   );
 }
 
+// ---------------------------------------------------------------------
+// Real places: photos of the famous places nearest the person, in turn
+// ---------------------------------------------------------------------
+
+/** Stars for the night over a photo, as [x, y, radius] in the 680 x 200 box - scattered, but the same every time. */
+const PHOTO_STARS: [number, number, number][] = (() => {
+  let seed = 7;
+  const next = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  return Array.from({ length: 60 }, () => [Math.round(next() * 680), Math.round(next() * 150), 0.5 + next() * 0.9]);
+})();
+
+/**
+ * The photo, lit for the time where the place is (lib/sun.ts): as taken in
+ * the middle of the day; warmed, gilded and glowing from the low sun's side
+ * around sunrise and sunset; and at night dimmed to moonlit blue with the
+ * stars and the moon out over its sky. Birds cross by day and a star falls
+ * now and then by night - all still for people who ask for less motion.
+ */
+function PlacePhoto({ place, light }: { place: CoverPlace; light: Light }) {
+  const id = useId().replace(/:/g, "");
+  const { elevation } = light;
+  // A photo turns faster than the drawing: full colour soon after sunrise,
+  // properly dark only once the sun is well down.
+  const day = smooth(-7, 14, elevation);
+  const night = 1 - smooth(-10, 0, elevation);
+  const golden = Math.max(0, 1 - Math.abs(elevation - 3) / 9);
+  const dusk = Math.max(0, 1 - Math.abs(elevation + 4) / 5);
+  // The low sun is on the right in the morning, on the left in the evening.
+  const sunSide = light.sun.x < 280 ? 20 : 80;
+  // "Day for night", as film-makers do it: darker, greyer, then tinted blue -
+  // dim enough to read as night, light enough to still see the place.
+  const filter = [
+    `brightness(${(0.62 + 0.38 * day + 0.08 * golden).toFixed(3)})`,
+    `saturate(${(0.35 + 0.65 * day + 0.45 * golden).toFixed(3)})`,
+    `contrast(${(1.03 + 0.07 * night).toFixed(3)})`,
+  ].join(" ");
+  const skyLine = Math.round(place.sky * 200);
+  // The moon stays below the strip a wide cover crops off the top, and in the photo's sky.
+  const moonY = Math.min(Math.max(light.moon.y, 46), Math.max(46, skyLine - 12));
+  return (
+    <>
+      {/* Behind the photo while it loads. */}
+      <div className="absolute inset-0" style={{ background: "linear-gradient(#475569, #1e293b)" }} />
+      <img
+        src={coverPhotoUrl(place, 640)}
+        srcSet={`${coverPhotoUrl(place, 640)} 640w, ${coverPhotoUrl(place, 1280)} 1280w`}
+        sizes="(min-width: 640px) 900px, 100vw"
+        alt=""
+        decoding="async"
+        draggable={false}
+        className="absolute inset-0 h-full w-full select-none object-cover"
+        style={{ objectPosition: `${place.focus[0]}% ${place.focus[1]}%`, filter }}
+      />
+      {/* Night: moonlight blue in place of the colours, and darker overhead. */}
+      <div className="absolute inset-0 mix-blend-color" style={{ background: "#1e3a8a", opacity: night * 0.6 }} />
+      <div
+        className="absolute inset-0 mix-blend-multiply"
+        style={{ background: "linear-gradient(to bottom, #0f1a4a, #5468b0 60%, #7d8fcf)", opacity: night * 0.55 }}
+      />
+      {/* After dark the lamps of a town or a temple glow warm from below, flickering a little. */}
+      {place.lit && night > 0.05 && (
+        <div className="absolute inset-0 mix-blend-screen" style={{ opacity: night }}>
+          <div
+            className="cover-flicker absolute inset-0"
+            style={{ background: "radial-gradient(ellipse 65% 60% at 50% 100%, rgb(255 170 80 / 0.5), transparent 70%)" }}
+          />
+        </div>
+      )}
+      {/* Twilight, the sun just under the horizon: a violet-blue veil. */}
+      <div
+        className="absolute inset-0 mix-blend-soft-light"
+        style={{ background: "linear-gradient(to bottom, #4338ca, #db7093)", opacity: dusk * 0.8 }}
+      />
+      {/* Sunrise and sunset: warm light over all of it, brightest on the sun's side. */}
+      {golden > 0.01 && (
+        <>
+          <div
+            className="absolute inset-0 mix-blend-soft-light"
+            style={{
+              background: "linear-gradient(to bottom, #ff7a1a, #ffb347 50%, #c2410c)",
+              opacity: golden,
+            }}
+          />
+          <div
+            className="absolute inset-0 mix-blend-screen"
+            style={{
+              background: `radial-gradient(ellipse 75% 100% at ${sunSide}% 25%, rgb(255 170 70 / 0.6), transparent 70%)`,
+              opacity: golden,
+            }}
+          />
+        </>
+      )}
+      <svg
+        viewBox="0 0 680 200"
+        preserveAspectRatio="xMidYMid slice"
+        className="pointer-events-none absolute inset-0 h-full w-full"
+        aria-hidden
+      >
+        <defs>
+          {/* Stars and the moon only over the photo's sky, fading out towards the land. */}
+          <linearGradient id={`${id}-skyfade`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#fff" />
+            <stop offset={Math.max(0.05, (skyLine - 30) / 200)} stopColor="#fff" />
+            <stop offset={Math.min(1, (skyLine + 10) / 200)} stopColor="#000" />
+          </linearGradient>
+          <mask id={`${id}-sky`} maskUnits="userSpaceOnUse" x="0" y="0" width="680" height="200">
+            <rect x="0" y="0" width="680" height="200" fill={`url(#${id}-skyfade)`} />
+          </mask>
+          <radialGradient id={`${id}-moon`}>
+            <stop offset="0" stopColor="#fef9c3" stopOpacity="0.4" />
+            <stop offset="1" stopColor="#fef9c3" stopOpacity="0" />
+          </radialGradient>
+          <linearGradient id={`${id}-tail`} x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stopColor="#fff" stopOpacity="0.9" />
+            <stop offset="1" stopColor="#fff" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        {light.stars > 0.02 && (
+          <g mask={`url(#${id}-sky)`} opacity={light.stars}>
+            {PHOTO_STARS.map(([x, y, r], i) => (
+              <circle
+                key={i}
+                className={i % 3 === 0 ? "cover-twinkle" : undefined}
+                style={i % 3 === 0 ? { animationDelay: `${-(i % 7) * 0.45}s` } : undefined}
+                cx={x}
+                cy={y}
+                r={r}
+                fill="#fff"
+                opacity={0.55 + (i % 4) * 0.12}
+              />
+            ))}
+            <g className="cover-shoot">
+              <line x1="560" y1="40" x2="610" y2="24" stroke={`url(#${id}-tail)`} strokeWidth="1.4" strokeLinecap="round" />
+              <circle cx="560" cy="40" r="1.6" fill="#fff" />
+            </g>
+          </g>
+        )}
+        {light.moon.shown > 0 && (
+          <g mask={`url(#${id}-sky)`} opacity={light.moon.shown}>
+            <mask id={`${id}-crescent`}>
+              <circle cx={light.moon.x} cy={moonY} r="9" fill="#fff" />
+              <circle cx={light.moon.x + 5} cy={moonY - 4} r="8" fill="#000" />
+            </mask>
+            <circle
+              className="cover-breathe"
+              cx={light.moon.x}
+              cy={moonY}
+              r="30"
+              fill={`url(#${id}-moon)`}
+            />
+            <circle
+              cx={light.moon.x}
+              cy={moonY}
+              r="9"
+              fill="#fef9c3"
+              mask={`url(#${id}-crescent)`}
+            />
+          </g>
+        )}
+        {day > 0.4 && (
+          <g
+            className="cover-fly"
+            stroke="#111827"
+            strokeOpacity={0.5 * day}
+            strokeWidth="1.1"
+            strokeLinecap="round"
+            fill="none"
+          >
+            <path className="cover-flap" d="M0 62 q3 -3 6 0 q3 -3 6 0" />
+            <path className="cover-flap" style={{ animationDelay: "-0.2s" }} d="M16 56 q2.5 -2.5 5 0 q2.5 -2.5 5 0" />
+            <path className="cover-flap" style={{ animationDelay: "-0.45s" }} d="M-12 54 q2.5 -2.5 5 0 q2.5 -2.5 5 0" />
+          </g>
+        )}
+      </svg>
+      {/* A little shade at the top and the bottom, so the logo, the time, the pill and the caption read on any photo. */}
+      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_bottom,rgb(0_0_0/0.38),transparent_38%,transparent_62%,rgb(0_0_0/0.42))]" />
+    </>
+  );
+}
+
+/** How long each place stays on the cover, and how long one takes to fade into the next. */
+const SLIDE_MS = 60_000;
+const FADE_MS = 1500;
+
+/**
+ * Which of the places is on the cover: the first, then the next one every
+ * minute, round and round. `before` is the one fading out (-1 once it has).
+ */
+function usePlaceSlides(places: CoverPlace[]): { now: number; before: number } {
+  const key = places.map((p) => p.id).join();
+  const [slide, setSlide] = useState({ key, now: 0, before: -1 });
+  useEffect(() => {
+    const count = key ? key.split(",").length : 0;
+    if (count < 2) return;
+    let fade: ReturnType<typeof setTimeout> | undefined;
+    const timer = setInterval(() => {
+      setSlide((s) => {
+        const now = s.key === key ? s.now : 0;
+        return { key, now: (now + 1) % count, before: now };
+      });
+      clearTimeout(fade);
+      fade = setTimeout(() => setSlide((s) => ({ ...s, before: -1 })), FADE_MS + 200);
+    }, SLIDE_MS);
+    return () => {
+      clearInterval(timer);
+      clearTimeout(fade);
+    };
+  }, [key]);
+  // A new list (another person) starts again from its first place.
+  return slide.key === key ? slide : { now: 0, before: -1 };
+}
+
+/**
+ * The places one after another, each lit for its own sun. The one leaving
+ * fades out over the one arriving, and the photo after them is fetched
+ * ahead so it is ready when its minute comes.
+ */
+function PlaceSlides({ places, now, before, time }: { places: CoverPlace[]; now: number; before: number; time: Date }) {
+  const next = places.length > 1 ? (now + 1) % places.length : -1;
+  return (
+    <div className="absolute inset-0 isolate">
+      {places.map((place, i) =>
+        i === now || i === before ? (
+          <div
+            key={place.id}
+            className="absolute inset-0 isolate transition-opacity ease-in-out motion-reduce:transition-none"
+            style={{ opacity: i === now ? 1 : 0, zIndex: i === before ? 1 : 0, transitionDuration: `${FADE_MS}ms` }}
+          >
+            <PlacePhoto place={place} light={lightAt(time, place)} />
+          </div>
+        ) : null,
+      )}
+      {next >= 0 && next !== before && (
+        <img
+          src={coverPhotoUrl(places[next], 640)}
+          srcSet={`${coverPhotoUrl(places[next], 640)} 640w, ${coverPhotoUrl(places[next], 1280)} 1280w`}
+          sizes="(min-width: 640px) 900px, 100vw"
+          alt=""
+          className="hidden"
+        />
+      )}
+    </div>
+  );
+}
+
 /** A skill's icon, as a plain icon component. */
 function iconOf(skill: Skill): LucideIcon {
   return skillIconFor(skill.id) as LucideIcon;
@@ -1270,6 +1519,7 @@ export function DulekoCover({
   skills = [],
   verifiedSkillIds = [],
   roleTitle,
+  places = [],
   at,
   onBadge,
   onSkill,
@@ -1288,6 +1538,12 @@ export function DulekoCover({
   verifiedSkillIds?: string[];
   /** Staff only: their role on the team, in place of a skill. */
   roleTitle?: string | null;
+  /**
+   * The famous places nearest the person (lib/cover-places.ts): their
+   * photos replace the drawing, a minute each, round and round. Without
+   * any (no district yet) the cover keeps Duleko's own scene.
+   */
+  places?: CoverPlace[];
   /** A fixed moment to show instead of the clock (for previews). */
   at?: Date;
   /** Makes the badge pill a button (not on staff covers). */
@@ -1314,7 +1570,10 @@ export function DulekoCover({
   const extraVerified = Math.max(0, verified.length - MAX_VERIFIED_SHOWN);
   const clock = useMinute();
   const time = at ?? clock;
-  const light = lightAt(time);
+  const slide = usePlaceSlides(places);
+  const place = places[slide.now] ?? null;
+  const light = lightAt(time, place ?? undefined);
+  const [creditOpen, setCreditOpen] = useState(false);
   const badgeTap = staff ? undefined : onBadge;
   const skillTap = staff ? undefined : onSkill;
   const openTop = skillTap && skill ? () => skillTap(skill.id) : undefined;
@@ -1332,7 +1591,9 @@ export function DulekoCover({
 
   return (
     <div className={cn("relative isolate overflow-hidden", className)}>
-      {staff ? (
+      {place ? (
+        <PlaceSlides places={places} now={slide.now} before={slide.before} time={time} />
+      ) : staff ? (
         <StaffLake ink={ink} light={light} />
       ) : (
         <HillsAtDawn ink={ink} tools={tools} light={light} onTool={skillTap} />
@@ -1353,12 +1614,38 @@ export function DulekoCover({
             </div>
           </div>
         )}
-        <time
-          dateTime={time.toISOString()}
-          className="pl-px text-[7px] font-medium leading-none tabular-nums text-white/90 [text-shadow:0_1px_4px_rgb(0_0_0/0.7)] @md:text-[8px] @2xl:text-[9px]"
-        >
-          {formatClockTime(time.toISOString(), lang)}
-        </time>
+        <div className="flex items-center gap-1 pl-px text-[7px] font-medium leading-none text-white/90 [text-shadow:0_1px_4px_rgb(0_0_0/0.7)] @md:text-[8px] @2xl:text-[9px]">
+          <time dateTime={time.toISOString()} className="tabular-nums">
+            {formatClockTime(time.toISOString(), lang)}
+          </time>
+          {/* The place in the photo; a tap shows who took it (their licence asks for the credit). */}
+          {place && (
+            <>
+              <span aria-hidden>·</span>
+              <button
+                type="button"
+                onClick={() => setCreditOpen((open) => !open)}
+                aria-expanded={creditOpen}
+                title={t("coverPhotoCredit", { author: place.author, license: place.license })}
+                className="max-w-28 cursor-pointer truncate rounded-sm leading-none underline decoration-white/40 decoration-dotted underline-offset-2 hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/80 @md:max-w-40"
+              >
+                {coverPlaceName(place, lang)}
+              </button>
+            </>
+          )}
+        </div>
+        {place && creditOpen && (
+          <a
+            href={place.source}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={t("coverPhotoSource")}
+            className="animate-in-up mt-0.5 inline-flex max-w-44 items-center gap-1 rounded-full bg-black/55 px-1.5 py-0.5 text-[7px] font-medium leading-tight text-white ring-1 ring-white/15 backdrop-blur @md:max-w-60 @md:text-[8px] @2xl:text-[9px]"
+          >
+            <Camera className="h-2 w-2 shrink-0 @md:h-2.5 @md:w-2.5" aria-hidden />
+            <span className="truncate">{t("coverPhotoCredit", { author: place.author, license: place.license })}</span>
+          </a>
+        )}
       </div>
 
       {/* The same seal as the name badge: hollow green, hollow orange, solid for staff. */}

@@ -1,15 +1,16 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * Where the sun is over Pokhara - the place the profile covers show - at a
- * given wall-clock time. The time is read as the viewer's own clock but
- * worked out as if it were Nepal time, so noon on their clock is always
+ * Where the sun is over a place in Nepal - Pokhara unless the profile cover
+ * shows somewhere else - at a given wall-clock time. The time is read as
+ * the viewer's own clock but worked out as if it were Nepal time, so noon
+ * on their clock is always
  * the middle of the day on the cover and midnight the middle of the night,
  * while sunrise and sunset still move with the seasons.
  */
 
-const LAT = 28.21;
-const LON = 83.99;
+/** Pokhara, where Duleko's drawn cover is set. */
+const POKHARA = { lat: 28.21, lon: 83.99 };
 /** Nepal Time, UTC+5:45. */
 const TZ_HOURS = 5.75;
 
@@ -23,7 +24,8 @@ export interface SunPosition {
 }
 
 /** The NOAA solar position formulas, good to well under a degree. */
-export function sunAt(date: Date): SunPosition {
+export function sunAt(date: Date, place: { lat: number; lon: number } = POKHARA): SunPosition {
+  const { lat, lon } = place;
   const start = new Date(date.getFullYear(), 0, 1);
   const day = Math.floor((date.getTime() - start.getTime()) / 86_400_000);
   const minutes = date.getHours() * 60 + date.getMinutes() + date.getSeconds() / 60;
@@ -45,13 +47,13 @@ export function sunAt(date: Date): SunPosition {
     0.002697 * Math.cos(3 * g) +
     0.00148 * Math.sin(3 * g);
 
-  const solarMinutes = minutes + eqTime + 4 * LON - 60 * TZ_HOURS;
+  const solarMinutes = minutes + eqTime + 4 * lon - 60 * TZ_HOURS;
   let hourAngle = solarMinutes / 4 - 180;
   if (hourAngle < -180) hourAngle += 360;
   if (hourAngle > 180) hourAngle -= 360;
 
   const cosZenith =
-    Math.sin(LAT * RAD) * Math.sin(decl) + Math.cos(LAT * RAD) * Math.cos(decl) * Math.cos(hourAngle * RAD);
+    Math.sin(lat * RAD) * Math.sin(decl) + Math.cos(lat * RAD) * Math.cos(decl) * Math.cos(hourAngle * RAD);
   const elevation = 90 - Math.acos(Math.min(1, Math.max(-1, cosZenith))) / RAD;
   return { elevation, hourAngle };
 }

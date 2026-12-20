@@ -19,6 +19,7 @@ import { PlanBadge } from "@/components/duleko/payments/PlanBadge";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { PhotoLightbox } from "@/components/ui/photo-lightbox";
+import { coverPlacesFor } from "@/lib/cover-places";
 import { useI18n } from "@/lib/i18n";
 import type { AvailabilityDay, Certificate, PlanId, Profile, Skill, UserSkillDetail } from "@/lib/types";
 import { cn, formatDate, formatMoney, formatNumber, locationShort, skillName } from "@/lib/utils";
@@ -51,8 +52,10 @@ export function HeroCard({ lifted = false, children }: { lifted?: boolean; child
 }
 
 /**
- * The cover: Duleko's own artwork for everyone (see DulekoCover), showing
- * how far Duleko has checked the person and the tools of their skills.
+ * The cover: photos of the five famous places nearest the person's district,
+ * a minute each and lit for the time of day (Duleko's own drawing until they
+ * set a district - see DulekoCover), showing how far Duleko has checked them
+ * and their skills.
  * Its badge pill and skills open whatever `onBadge` and `onSkill` lead to.
  */
 export function HeroCover({
@@ -61,7 +64,10 @@ export function HeroCover({
   onBadge,
   onSkill,
 }: {
-  person: Pick<Profile, "is_verified" | "verified_skill_ids" | "staff_role" | "staff_title_en" | "staff_title_ne">;
+  person: Pick<
+    Profile,
+    "id" | "district" | "is_verified" | "verified_skill_ids" | "staff_role" | "staff_title_en" | "staff_title_ne"
+  >;
   /** Their skills in profile order - the cover follows them (see DulekoCover). */
   skills: Skill[];
   onBadge?: () => void;
@@ -76,6 +82,7 @@ export function HeroCover({
       skills={skills}
       verifiedSkillIds={person.verified_skill_ids}
       roleTitle={role}
+      places={coverPlacesFor(person.district, person.id)}
       onBadge={onBadge}
       onSkill={onSkill}
       className="h-28 sm:rounded-t-3xl @md:h-36 @2xl:h-44 @4xl:h-52"

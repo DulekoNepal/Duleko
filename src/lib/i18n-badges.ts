@@ -12,6 +12,8 @@ export const badgeStrings = {
   coverTopSkill: ["Top skill", "मुख्य सीप"],
   coverRole: ["Role", "भूमिका"],
   coverVerifiedSkills: ["Verified skills", "प्रमाणित सीप"],
+  coverPhotoCredit: ["Photo: {author}, {license}", "फोटो: {author}, {license}"],
+  coverPhotoSource: ["See the photo on Wikimedia Commons", "विकिमिडिया कमन्समा फोटो हेर्नुहोस्"],
 
   // ---- Skills and badge (/skills, and /worker/…/skills read-only) ---------------
   skillsPageTitle: ["Skills and badge", "सीप र ब्याज"],
