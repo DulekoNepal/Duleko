@@ -170,6 +170,12 @@ account with no QR isn't offered, and with no QR at all the page says it's comin
 pick the plan, add a note. Admins only. Fee payments sent before the fee ended show under
 "Old fee payments to check" until checked.
 
+Before confirming, *Details* on a payment shows everything about it: the screenshot full size,
+the account it went into, the transaction ID, the member's phone and email (to ask them about
+it), their plan now and what confirming will do, and their earlier plan payments. Answered
+payments stay under *Checked payments*; *Subscriptions* shows who is on each plan, since when,
+and who approved it. Any staff role can look; only admins confirm.
+
 ### Settle a disputed call deal
 
 `/staff/deals` → To settle → **Count it** or **No deal**, with an optional note.

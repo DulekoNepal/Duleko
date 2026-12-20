@@ -179,7 +179,7 @@ Generated from the migrations: the latest signature, return shape, who may call 
 migration that defined it, and the exact place in the app that calls it.
 
 <!-- GEN:rpcs -->
-54 functions are called by the app or the Android background job.
+56 functions are called by the app or the Android background job.
 
 #### `activity_item`
 
@@ -940,6 +940,35 @@ returns jsonb
 | Defined in | 9000 (latest `9000`) |
 | Called from | `src/lib/queries.ts` → `getStaffPlanOverview` |
 | Notes from the SQL | Staff: how many on each plan, the paid ones, and payments waiting. |
+
+#### `staff_plan_payment`
+
+```sql
+staff_plan_payment(p_payment uuid)
+returns jsonb
+```
+
+| | |
+|---|---|
+| Who can call | signed in |
+| Runs as | owner (security definer); checks the caller itself |
+| Defined in | 9200 (latest `9200`) |
+| Called from | `src/lib/queries.ts` → `getStaffPlanPayment` |
+
+#### `staff_plan_subscriptions`
+
+```sql
+staff_plan_subscriptions()
+returns jsonb
+```
+
+| | |
+|---|---|
+| Who can call | signed in |
+| Runs as | owner (security definer); checks the caller itself |
+| Defined in | 9200 (latest `9200`) |
+| Called from | `src/lib/queries.ts` → `listStaffSubscriptions` |
+| Notes from the SQL | Subscriptions: everyone who took a plan Every worker_plans row, newest start first: the member, the plan, when it started and ends (or ended early), how it came about (a confirmed payment, or staff), who approved it - the admin who confirmed the payment, or who set it - and the payment's amount. Staff group them by plan, and by now / ended, on Staff plans. |
 
 #### `staff_set_plan`
 

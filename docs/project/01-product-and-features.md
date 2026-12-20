@@ -524,15 +524,26 @@ Workers choose a yearly plan; **hiring is always free**. Plans replaced Duleko's
   The Android app shows the plan and calls left with **no prices, QR or pay links**: Nepal has
   no Google Play merchant support and Play bans pointing to other payment methods.
 - Admins can also set anyone's plan for payments made another way (`staff_set_plan`).
+- **Staff see every payment in full** (`9200`): a Details sheet on each payment holds the
+  amount and plan, when it was sent, the method and the Duleko account it went into, the
+  transaction ID and note, the screenshot full size, the member (membership ID, phone, email,
+  place, joined, ID checked, working or hiring), their plan now and what confirming would do
+  (starts now, adds a year, or replaces another plan), who checked it and why not, and all
+  their plan payments. Admins confirm or turn it down from the sheet. **Checked payments**
+  lists the answered ones, newest first.
+- **Subscriptions** on Staff plans: how many members are on Standard and Premium now, and
+  everyone who took a plan, grouped as Standard, Premium and Ended. Each says when it started
+  (date and time), until when, and who approved it: the admin who confirmed the payment and
+  the amount, or the staff member who set it (with their note, such as "Paid cash").
 - **The fee ended** when `9000` ran: no new charges, no block on accepting work, and unpaid
   charges were waived (`fee_charges.waived`). Confirmed fee payments stay as they were.
 
 **Where:** `/plans` (member; `/fees` redirects), `/staff/plans` (staff; `/staff/fees`
 redirects), the calls reminder on Home and Work, the badge on cards, rows and profiles, the
 Featured workers row on Home. **API:** `plan_account`, `plan_of`, `staff_plan_overview`,
-`staff_set_plan`, `search_workers(p_plan)`. **Code:** `src/lib/plans.ts`,
-`hooks/use-plan-account.ts`, `components/duleko/payments/Plan*.tsx`. **Alerts:** `plan`,
-`plan_review`. **Built in:** `5600` (the old fee), `9000`, `9100`.
+`staff_set_plan`, `staff_plan_payment`, `staff_plan_subscriptions`, `search_workers(p_plan)`. **Code:** `src/lib/plans.ts`,
+`hooks/use-plan-account.ts`, `components/duleko/payments/Plan*.tsx`, `StaffPaymentDetails.tsx`. **Alerts:** `plan`,
+`plan_review`. **Built in:** `5600` (the old fee), `9000`, `9100`, `9200`.
 
 ---
 

@@ -47,6 +47,8 @@ import type {
   Review,
   Skill,
   StaffPlanOverview,
+  StaffPlanPaymentDetails,
+  StaffSubscription,
   StaffRole,
   UserSkillDetail,
   WorkerCardData,
@@ -2607,6 +2609,37 @@ export async function listPlanPaymentsToCheck(): Promise<PlanPayment[]> {
     .order("created_at", { ascending: true });
   if (error) throw error;
   return ((data ?? []) as unknown as PlanPaymentRow[]).map((row) => ({ ...row, member: one(row.member) ?? undefined }));
+}
+
+/** Staff: plan payments already checked, newest first, a page at a time. */
+export const ANSWERED_PLAN_PAYMENTS_PAGE = 20;
+
+export async function listAnsweredPlanPayments(page: number): Promise<PlanPayment[]> {
+  const from = page * ANSWERED_PLAN_PAYMENTS_PAGE;
+  const { data, error } = await supabase
+    .from("plan_payments")
+    .select(
+      PLAN_PAYMENT_COLUMNS + ",member:profiles!plan_payments_profile_id_fkey(id,full_name,avatar_url,member_no)",
+    )
+    .neq("status", "reported")
+    .order("reviewed_at", { ascending: false, nullsFirst: false })
+    .range(from, from + ANSWERED_PLAN_PAYMENTS_PAGE - 1);
+  if (error) throw error;
+  return ((data ?? []) as unknown as PlanPaymentRow[]).map((row) => ({ ...row, member: one(row.member) ?? undefined }));
+}
+
+/** Staff: everything about one plan payment - the member, their plan, the account, their other payments. */
+export async function getStaffPlanPayment(id: string): Promise<StaffPlanPaymentDetails> {
+  const { data, error } = await supabase.rpc("staff_plan_payment", { p_payment: id });
+  if (error) throw error;
+  return data as StaffPlanPaymentDetails;
+}
+
+/** Staff: every plan anyone took, newest start first, with who approved it. */
+export async function listStaffSubscriptions(): Promise<StaffSubscription[]> {
+  const { data, error } = await supabase.rpc("staff_plan_subscriptions");
+  if (error) throw error;
+  return (data ?? []) as StaffSubscription[];
 }
 
 /** Admins: the money arrived (confirm - the plan starts), or it didn't (reject, saying why). */

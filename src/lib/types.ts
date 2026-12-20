@@ -566,6 +566,47 @@ export interface PlanPayment {
   member?: Pick<Profile, "id" | "full_name" | "avatar_url" | "member_no">;
 }
 
+/** Staff: everything about one plan payment (9200, staff_plan_payment). */
+export interface StaffPlanPaymentDetails {
+  payment: PlanPayment & { reviewed_by: string | null; reviewed_by_name: string | null };
+  /** The Duleko account it went into, as it is now; null if it was removed since. */
+  paid_to: Pick<
+    PaymentMethod,
+    "id" | "kind" | "bank_code" | "bank_name" | "branch" | "account_number" | "account_name" | "wallet_id" | "qr_url" | "is_primary"
+  > | null;
+  member: Pick<
+    Profile,
+    "id" | "full_name" | "avatar_url" | "member_no" | "province" | "district" | "municipality" | "ward" | "locality" | "created_at" | "offers_work"
+  > & { is_verified: boolean; phone: string | null; email: string | null };
+  /** Where they stand now. */
+  plan: PlanAccount;
+  /** The plan this payment started, once confirmed. */
+  started: { plan: PaidPlanId; starts_at: string; ends_at: string; ended_early_at: string | null } | null;
+  /** All their plan payments, newest first (this one included). */
+  history: Pick<PlanPayment, "id" | "plan" | "amount" | "status" | "paid_to_label" | "created_at" | "reviewed_at">[];
+}
+
+/** Staff: one plan someone took, now or before (9200, staff_plan_subscriptions). */
+export interface StaffSubscription {
+  id: string;
+  profile_id: string;
+  full_name: string;
+  avatar_url: string | null;
+  member_no: string;
+  plan: PaidPlanId;
+  starts_at: string;
+  ends_at: string;
+  ended_early_at: string | null;
+  source: "payment" | "staff";
+  note: string | null;
+  payment_id: string | null;
+  created_at: string;
+  /** The admin who confirmed the payment, or who set the plan. */
+  approved_by_name: string | null;
+  amount: number | null;
+  paid_to_label: string | null;
+}
+
 /** One member on a paid plan, in the staff overview. */
 export interface PlanMemberLine {
   profile_id: string;

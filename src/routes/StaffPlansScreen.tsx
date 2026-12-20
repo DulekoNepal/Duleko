@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
   Check,
   CircleCheck,
+  ClipboardList,
   Crown,
+  FileText,
+  History,
   Hourglass,
   Landmark,
   Receipt,
@@ -12,7 +15,6 @@ import {
   ShieldCheck,
   Sparkles,
   UserCog,
-  Users,
   X,
 } from "lucide-react";
 import { AppHeader, PageContainer } from "@/components/duleko/Layout";
@@ -20,6 +22,7 @@ import { SectionCard, StatTile } from "@/components/duleko/ProfileParts";
 import { SignInRequiredScreen } from "@/components/duleko/SignInGate";
 import { PaymentMethodsManager } from "@/components/duleko/payments/PaymentMethodsManager";
 import { PlanBadge } from "@/components/duleko/payments/PlanBadge";
+import { StaffPaymentDetails } from "@/components/duleko/payments/StaffPaymentDetails";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,22 +32,25 @@ import { Segmented } from "@/components/ui/segmented";
 import { CardSkeleton, EmptyState, ErrorState } from "@/components/ui/states";
 import { useSession } from "@/hooks/use-session";
 import { useToast } from "@/hooks/use-toast";
-import { useI18n } from "@/lib/i18n";
+import { useI18n, type StringKey } from "@/lib/i18n";
 import { PLAN_NAME, PLAN_ORDER } from "@/lib/plans";
 import {
+  ANSWERED_PLAN_PAYMENTS_PAGE,
   DULEKO_PAYMENTS_FOLDER,
   getPlanAccount,
   getStaffPlanOverview,
+  listAnsweredPlanPayments,
   listCommunity,
   listPaymentsToCheck,
   listPlanPaymentsToCheck,
+  listStaffSubscriptions,
   reviewFeePayment,
   reviewPlanPayment,
   staffSetPlan,
 } from "@/lib/queries";
 import { errorMessage } from "@/lib/supabase";
-import { formatDate, formatMoney, formatNumber, relativeTime, toDateKey } from "@/lib/utils";
-import type { CommunityPerson, FeePayment, PlanId, PlanPayment } from "@/lib/types";
+import { cn, formatClockTime, formatDate, formatMoney, formatNumber, relativeTime, toDateKey } from "@/lib/utils";
+import type { CommunityPerson, FeePayment, FeePaymentStatus, PlanId, PlanPayment, StaffSubscription } from "@/lib/types";
 
 /** A payment to check: a plan payment, or an old fee payment from before the fee ended. */
 type Checkable = { kind: "plan"; payment: PlanPayment } | { kind: "fee"; payment: FeePayment };
@@ -64,6 +70,8 @@ export function StaffPlansScreen() {
   const queryClient = useQueryClient();
   const [rejecting, setRejecting] = useState<Checkable | null>(null);
   const [reason, setReason] = useState("");
+  // The payment open in the details sheet (9200).
+  const [detailsId, setDetailsId] = useState<string | null>(null);
 
   const isStaff = Boolean(profile?.staff_role);
   const isAdmin = profile?.staff_role === "admin" || profile?.staff_role === "technical_admin";
@@ -76,11 +84,24 @@ export function StaffPlansScreen() {
     enabled: isStaff && (overview.data?.old_fee_payments ?? 0) > 0,
   });
 
+  const answered = useInfiniteQuery({
+    queryKey: ["plan-payments-answered"],
+    queryFn: ({ pageParam }) => listAnsweredPlanPayments(pageParam),
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) => (last.length < ANSWERED_PLAN_PAYMENTS_PAGE ? undefined : pages.length),
+    enabled: isStaff,
+  });
+  const subscriptions = useQuery({ queryKey: ["staff-subscriptions"], queryFn: listStaffSubscriptions, enabled: isStaff });
+
   function refresh() {
     void queryClient.invalidateQueries({ queryKey: ["staff-plan-overview"] });
     void queryClient.invalidateQueries({ queryKey: ["plan-payments-to-check"] });
     void queryClient.invalidateQueries({ queryKey: ["fee-payments-to-check"] });
+    void queryClient.invalidateQueries({ queryKey: ["plan-payments-answered"] });
+    void queryClient.invalidateQueries({ queryKey: ["staff-subscriptions"] });
+    void queryClient.invalidateQueries({ queryKey: ["staff-plan-payment"] });
   }
+  const answeredList = answered.data?.pages.flat() ?? [];
 
   const review = useMutation({
     mutationFn: ({ item, accept, why }: { item: Checkable; accept: boolean; why?: string }) =>
@@ -153,6 +174,7 @@ export function StaffPlansScreen() {
                               setReason("");
                               setRejecting({ kind: "plan", payment: p });
                             }}
+                            onDetails={() => setDetailsId(p.id)}
                           />
                         ))}
                       </ul>
@@ -187,36 +209,62 @@ export function StaffPlansScreen() {
                     </SectionCard>
                   )}
 
-                  <SectionCard compact icon={Users} title={t("staffPlanMembersTitle")} badge={o?.members.length || undefined}>
-                    {!o?.members.length ? (
-                      <p className="text-xs text-slate-500">{t("staffPlanMembersEmpty")}</p>
+                  <SubscriptionsCard
+                    rows={subscriptions.data}
+                    loading={subscriptions.isPending}
+                    error={subscriptions.isError ? errorMessage(subscriptions.error) : null}
+                    onRetry={() => subscriptions.refetch()}
+                    onDetails={setDetailsId}
+                  />
+
+                  <SectionCard compact icon={History} title={t("staffPayAnswered")}>
+                    <p className="mb-3 text-xs leading-relaxed text-slate-500">{t("staffPayAnsweredHint")}</p>
+                    {answered.isPending ? (
+                      <CardSkeleton count={2} />
+                    ) : answered.isError ? (
+                      <ErrorState message={errorMessage(answered.error)} onRetry={() => answered.refetch()} retryLabel={t("retry")} />
+                    ) : !answeredList.length ? (
+                      <p className="rounded-xl bg-slate-50 px-3 py-4 text-center text-xs text-slate-500">{t("staffPayAnsweredEmpty")}</p>
                     ) : (
-                      <ul className="divide-y divide-slate-100">
-                        {o.members.map((m) => (
-                          <li key={m.profile_id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
-                            <Avatar name={m.full_name} src={m.avatar_url} size={32} profileId={m.profile_id} />
-                            <div className="min-w-0 flex-1">
-                              <Link
-                                to="/worker/$workerId"
-                                params={{ workerId: m.profile_id }}
-                                className="block truncate text-sm font-semibold text-slate-900 hover:text-brand-700"
+                      <>
+                        <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+                          {answeredList.map((p) => (
+                            <li key={p.id}>
+                              <button
+                                type="button"
+                                onClick={() => setDetailsId(p.id)}
+                                className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-slate-50"
                               >
-                                {m.full_name}
-                              </Link>
-                              <p className="text-xs text-slate-500">
-                                {[
-                                  m.member_no,
-                                  t("staffPlanEnds", { date: formatDate(toDateKey(new Date(m.ends_at)), lang) }),
-                                  t(m.source === "payment" ? "staffPlanSourcePayment" : "staffPlanSourceStaff"),
-                                ]
-                                  .filter(Boolean)
-                                  .join(" · ")}
-                              </p>
-                            </div>
-                            <PlanBadge plan={m.plan} />
-                          </li>
-                        ))}
-                      </ul>
+                                {p.member && <Avatar name={p.member.full_name} src={p.member.avatar_url} size={32} />}
+                                <span className="min-w-0 flex-1">
+                                  <span className="block truncate text-sm font-semibold text-slate-900">{p.member?.full_name}</span>
+                                  <span className="block truncate text-xs text-slate-500">
+                                    {[
+                                      t("staffPlanFor", { plan: t(PLAN_NAME[p.plan]) }),
+                                      formatMoney(p.amount, lang),
+                                      p.reviewed_at && formatDate(toDateKey(new Date(p.reviewed_at)), lang),
+                                    ]
+                                      .filter(Boolean)
+                                      .join(" · ")}
+                                  </span>
+                                </span>
+                                <StatusBadge status={p.status} />
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                        {answered.hasNextPage && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="mt-2.5 w-full"
+                            loading={answered.isFetchingNextPage}
+                            onClick={() => void answered.fetchNextPage()}
+                          >
+                            {t("staffPayMore")}
+                          </Button>
+                        )}
+                      </>
                     )}
                   </SectionCard>
                 </div>
@@ -242,6 +290,19 @@ export function StaffPlansScreen() {
           </>
         )}
       </PageContainer>
+
+      <StaffPaymentDetails
+        paymentId={detailsId}
+        canReview={isAdmin}
+        confirming={review.isPending && Boolean(review.variables?.accept)}
+        onClose={() => setDetailsId(null)}
+        onOpen={setDetailsId}
+        onConfirm={(payment) => review.mutate({ item: { kind: "plan", payment }, accept: true })}
+        onReject={(payment) => {
+          setReason("");
+          setRejecting({ kind: "plan", payment });
+        }}
+      />
 
       <Dialog
         open={Boolean(rejecting)}
@@ -290,6 +351,7 @@ function PaymentToCheck({
   confirming,
   onConfirm,
   onReject,
+  onDetails,
 }: {
   person: { id: string; full_name: string; avatar_url: string | null; member_no: string } | undefined;
   amount: number;
@@ -303,6 +365,8 @@ function PaymentToCheck({
   confirming: boolean;
   onConfirm: () => void;
   onReject: () => void;
+  /** Plan payments: open everything about it. */
+  onDetails?: () => void;
 }) {
   const { t, lang } = useI18n();
   return (
@@ -337,16 +401,26 @@ function PaymentToCheck({
               <img src={proofUrl} alt={t("planScreenshot")} className="h-20 w-20 rounded-lg object-cover ring-1 ring-slate-200" />
             </a>
           )}
-          {canReview && (
-            <div className="mt-2.5 flex gap-2">
-              <Button size="sm" loading={confirming} onClick={onConfirm}>
-                <Check className="h-3.5 w-3.5" aria-hidden />
-                {t("staffConfirm")}
-              </Button>
-              <Button size="sm" variant="outline" onClick={onReject}>
-                <X className="h-3.5 w-3.5" aria-hidden />
-                {t("staffReject")}
-              </Button>
+          {(canReview || onDetails) && (
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              {canReview && (
+                <>
+                  <Button size="sm" loading={confirming} onClick={onConfirm}>
+                    <Check className="h-3.5 w-3.5" aria-hidden />
+                    {t("staffConfirm")}
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={onReject}>
+                    <X className="h-3.5 w-3.5" aria-hidden />
+                    {t("staffReject")}
+                  </Button>
+                </>
+              )}
+              {onDetails && (
+                <Button size="sm" variant="ghost" onClick={onDetails}>
+                  <FileText className="h-3.5 w-3.5" aria-hidden />
+                  {t("staffPayOpen")}
+                </Button>
+              )}
             </div>
           )}
         </div>
@@ -477,6 +551,150 @@ function ChangePlanCard({ onChanged }: { onChanged: () => void }) {
             {t("staffPlanSave")}
           </Button>
         </div>
+      )}
+    </SectionCard>
+  );
+}
+
+const STATUS_BADGE: Record<FeePaymentStatus, { key: StringKey; tone: "warning" | "success" | "danger" }> = {
+  reported: { key: "staffPayStatusReported", tone: "warning" },
+  confirmed: { key: "staffPayStatusConfirmed", tone: "success" },
+  rejected: { key: "staffPayStatusRejected", tone: "danger" },
+};
+
+function StatusBadge({ status }: { status: FeePaymentStatus }) {
+  const { t } = useI18n();
+  const s = STATUS_BADGE[status];
+  return <Badge tone={s.tone}>{t(s.key)}</Badge>;
+}
+
+type SubsTab = "standard" | "premium" | "ended";
+const SUBS_PAGE = 20;
+
+/**
+ * Everyone who took a plan (9200): Standard and Premium now (with how many
+ * members are on each), and the ones that ended. Each says when it started,
+ * until when, and who approved it - the admin who confirmed the payment,
+ * or who set it.
+ */
+function SubscriptionsCard({
+  rows,
+  loading,
+  error,
+  onRetry,
+  onDetails,
+}: {
+  rows: StaffSubscription[] | undefined;
+  loading: boolean;
+  error: string | null;
+  onRetry: () => void;
+  onDetails: (paymentId: string) => void;
+}) {
+  const { t, lang } = useI18n();
+  const [tab, setTab] = useState<SubsTab>("standard");
+  const [shown, setShown] = useState(SUBS_PAGE);
+  useEffect(() => setShown(SUBS_PAGE), [tab]);
+
+  const now = Date.now();
+  const all = rows ?? [];
+  const live = all.filter((r) => +new Date(r.ends_at) > now);
+  const ended = all.filter((r) => +new Date(r.ends_at) <= now);
+  // Members on each plan right now (a renewal waiting to start isn't counted twice).
+  const onNow = (plan: SubsTab) =>
+    new Set(live.filter((r) => r.plan === plan && +new Date(r.starts_at) <= now).map((r) => r.profile_id)).size;
+  const counts = { standard: onNow("standard"), premium: onNow("premium"), ended: ended.length };
+  const list = tab === "ended" ? ended : live.filter((r) => r.plan === tab);
+
+  const day = (iso: string) => formatDate(toDateKey(new Date(iso)), lang);
+
+  return (
+    <SectionCard compact icon={ClipboardList} title={t("staffSubsTitle")} badge={counts.standard + counts.premium || undefined}>
+      <p className="mb-3 text-xs leading-relaxed text-slate-500">{t("staffSubsHint")}</p>
+      {error ? (
+        <ErrorState message={error} onRetry={onRetry} retryLabel={t("retry")} />
+      ) : loading ? (
+        <CardSkeleton count={2} />
+      ) : (
+        <>
+          <div role="tablist" className="mb-3 grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1">
+            {(["standard", "premium", "ended"] as const).map((k) => (
+              <button
+                key={k}
+                type="button"
+                role="tab"
+                aria-selected={tab === k}
+                onClick={() => setTab(k)}
+                className={cn(
+                  "flex min-h-11 flex-col items-center justify-center rounded-lg px-1 py-1 text-xs font-medium transition-colors",
+                  tab === k ? "bg-surface text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900",
+                )}
+              >
+                <span className="text-base font-bold tabular-nums leading-tight">{formatNumber(counts[k], lang)}</span>
+                <span className="truncate">{k === "ended" ? t("staffSubsEnded") : t(PLAN_NAME[k])}</span>
+              </button>
+            ))}
+          </div>
+
+          {!list.length ? (
+            <p className="rounded-xl bg-slate-50 px-3 py-4 text-center text-xs text-slate-500">{t("staffSubsEmpty")}</p>
+          ) : (
+            <>
+              <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+                {list.slice(0, shown).map((r) => {
+                  const upcoming = +new Date(r.starts_at) > now;
+                  const isEnded = +new Date(r.ends_at) <= now;
+                  const approver = r.approved_by_name ?? t("staffSubsSomeone");
+                  return (
+                    <li key={r.id} className="flex items-start gap-3 px-3 py-2.5">
+                      <Avatar name={r.full_name} src={r.avatar_url} size={34} profileId={r.profile_id} />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <Link
+                            to="/worker/$workerId"
+                            params={{ workerId: r.profile_id }}
+                            className="truncate text-sm font-semibold text-slate-900 hover:text-brand-700"
+                          >
+                            {r.full_name}
+                          </Link>
+                          {tab === "ended" && <PlanBadge plan={r.plan} />}
+                        </div>
+                        <p className="text-xs text-slate-600">
+                          {upcoming
+                            ? t("staffSubsStarts", { date: day(r.starts_at) })
+                            : t("staffSubsStarted", { date: day(r.starts_at), time: formatClockTime(r.starts_at, lang) })}
+                          {" · "}
+                          {r.ended_early_at
+                            ? t("staffSubsEndedEarly", { date: day(r.ended_early_at) })
+                            : isEnded
+                              ? t("staffSubsEndedOn", { date: day(r.ends_at) })
+                              : t("planUntil", { date: day(r.ends_at) })}
+                        </p>
+                        <p className="text-xs text-slate-500">
+                          {r.source === "payment"
+                            ? t("staffSubsApprovedBy", { name: approver, amount: formatMoney(r.amount ?? 0, lang) })
+                            : t("staffSubsSetBy", { name: approver })}
+                          {r.member_no && ` · ${r.member_no}`}
+                        </p>
+                        {r.note && <p className="mt-0.5 truncate text-xs italic text-slate-500">“{r.note}”</p>}
+                      </div>
+                      {r.payment_id && (
+                        <Button size="sm" variant="ghost" className="shrink-0" onClick={() => onDetails(r.payment_id!)}>
+                          <FileText className="h-3.5 w-3.5" aria-hidden />
+                          <span className="sr-only sm:not-sr-only">{t("staffPayOpen")}</span>
+                        </Button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+              {list.length > shown && (
+                <Button variant="outline" size="sm" className="mt-2.5 w-full" onClick={() => setShown((n) => n + SUBS_PAGE)}>
+                  {t("staffPayMore")}
+                </Button>
+              )}
+            </>
+          )}
+        </>
       )}
     </SectionCard>
   );

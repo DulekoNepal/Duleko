@@ -62,7 +62,7 @@ columns, functions, triggers, policies and cron jobs it adds (generated), and th
 explanation. Older files number their title by position (`0001`, `0018`…); the filename's
 `NNNN00` is the real order.
 
-**The next migration is `9200`.**
+**The next migration is `9300`.**
 
 <!-- GEN:migrations -->
 ### 0001 :: Core schema
@@ -2375,6 +2375,40 @@ shows no prices (Play billing rules).
 
 bs_date_text() writes a day as the app does: 6 Poush 2084 / ६ पुस २०८४,
 from bs_months (2080-2090), or as an AD date outside that.
+```
+</details>
+
+### 20260101009200_staff_plan_payment_details.sql
+
+`20260101009200_staff_plan_payment_details.sql`
+
+- **New functions:** `staff_plan_payment`, `staff_plan_subscriptions`
+
+<details><summary>What the file says about itself</summary>
+
+```text
+Run after 9100.
+
+Staff see everything about a plan payment in one place (Staff plans →
+tap a payment):
+
+  the payment      plan, amount, method, transaction ID, note, the
+                   screenshot, when it was sent, its status, who checked
+                   it and when, the reason if it was turned down
+  paid into        the Duleko account as it is now (bank or wallet, name,
+                   number, QR), besides the label saved with the payment
+  the member       name, photo, membership ID, place, when they joined,
+                   verified or not, working or hiring, and their phone
+                   and email so staff can ask about a payment
+  their plan       where they stand now (plan_summary_for), and the plan
+                   this payment started, if it was confirmed
+  their payments   every plan payment they've sent, newest first
+
+Also staff_plan_subscriptions(): everyone who took a plan, with when it
+started and who approved it (bottom of this file).
+
+staff_plan_payment() is for any staff role, like the list itself (RLS
+plan_payments_read). Only admins confirm or turn down (9000).
 ```
 </details>
 
