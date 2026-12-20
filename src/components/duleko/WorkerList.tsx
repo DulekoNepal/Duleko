@@ -1,10 +1,16 @@
-import { Navigation, Star } from "lucide-react";
+import { Navigation, Phone, Star } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { Avatar } from "@/components/ui/avatar";
 import { VerifiedBadge } from "./VerifiedBadge";
 import { useI18n } from "@/lib/i18n";
+import { trackCallTap } from "@/lib/call-tracking";
 import { cn, formatNumber, locationShort, skillName } from "@/lib/utils";
 import type { WorkerCardData } from "@/lib/types";
+
+const callButtonClass =
+  "relative z-10 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-brand-700 px-3 text-xs font-semibold text-white transition-colors hover:bg-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2";
+const requestButtonClass =
+  "relative z-10 h-8 shrink-0 rounded-lg border border-slate-200 bg-surface px-3 text-xs font-semibold text-brand-700 transition-colors hover:border-brand-600 hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2";
 
 /** "★ 4.8 · 5 reviews" - no brackets around the count. */
 export function RatingLine({
@@ -33,19 +39,28 @@ export function RatingLine({
 }
 
 /**
- * One person in a list (Home's "Available today", search results) - kept
- * deliberately plain: photo, name, what they do, rating and where, and a
- * Request button. The whole row opens their profile; the button sits above
- * that link and opens the request instead.
+ * One person in a list (search results) - kept deliberately plain: photo,
+ * name, what they do, rating and where, and one button on the right. The
+ * whole row opens their profile; the button sits above that link.
+ *
+ * The button is Call when this viewer may call them (their "who can call
+ * me" rule, the same as on the profile page), and Request otherwise -
+ * a work request is still how someone with a stricter rule gets reached.
  */
 export function WorkerRow({
   worker,
   online,
+  phone,
+  onCallSignIn,
   onRequest,
   showAvailability = false,
 }: {
   worker: WorkerCardData;
   online?: boolean;
+  /** Their number, when this viewer is allowed to call them. */
+  phone?: string | null;
+  /** For guests: Call asks them to log in first. */
+  onCallSignIn?: () => void;
   /** Omitted for your own row - you can't send yourself a request. */
   onRequest?: () => void;
   /** For mixed lists (search): notes the people who aren't taking work. */
@@ -113,14 +128,23 @@ export function WorkerRow({
         </p>
       </div>
 
-      {onRequest && (
-        <button
-          type="button"
-          onClick={onRequest}
-          className="relative z-10 h-8 shrink-0 rounded-lg border border-slate-200 bg-surface px-3 text-xs font-semibold text-brand-700 transition-colors hover:border-brand-600 hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
-        >
-          {t("requestShort")}
+      {phone ? (
+        // Each tap is counted, and coming back asks how the call went (6800).
+        <a href={`tel:${phone}`} onClick={() => trackCallTap(worker.id)} className={callButtonClass}>
+          <Phone className="h-3.5 w-3.5" aria-hidden />
+          {t("callNow")}
+        </a>
+      ) : onCallSignIn ? (
+        <button type="button" onClick={onCallSignIn} className={callButtonClass}>
+          <Phone className="h-3.5 w-3.5" aria-hidden />
+          {t("callNow")}
         </button>
+      ) : (
+        onRequest && (
+          <button type="button" onClick={onRequest} className={requestButtonClass}>
+            {t("requestShort")}
+          </button>
+        )
       )}
     </li>
   );

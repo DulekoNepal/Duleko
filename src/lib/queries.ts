@@ -16,6 +16,7 @@ import type {
   EngagementWithParties,
   CallDealToConfirm,
   CallPermission,
+  CommunityPerson,
   CallToAsk,
   FeeAccount,
   FeeCharge,
@@ -49,7 +50,7 @@ import type {
 } from "./types";
 
 const PROFILE_COLUMNS =
-  "id,user_id,full_name,about,bio,age,education,avatar_url,cover_url,province,district,municipality,ward,locality,is_available,is_official,public_slug,member_no,language,rating,rating_count,location_shared_at,location_consent,call_permission,created_at,updated_at";
+  "id,user_id,full_name,about,bio,age,education,avatar_url,cover_url,province,district,municipality,ward,locality,is_available,is_official,public_slug,member_no,language,rating,rating_count,location_shared_at,location_consent,call_permission,offers_work,setup_choices_at,created_at,updated_at";
 
 // Verification and role live in their own tables (see 3500_staff_roles_
 // and_verification.sql), embedded here and flattened by mapProfileRow so
@@ -151,6 +152,7 @@ export interface ProfileInput {
   is_available?: boolean;
   language?: Lang;
   call_permission?: CallPermission;
+  offers_work?: boolean;
 }
 
 export async function createProfile(userId: string, input: ProfileInput): Promise<Profile> {
@@ -396,6 +398,65 @@ export async function setLocationConsent(
 export async function setCallPermission(profileId: string, value: CallPermission): Promise<void> {
   const { error } = await supabase.from("profiles").update({ call_permission: value }).eq("id", profileId);
   if (error) throw error;
+}
+
+/** "Show me as a worker" (8900): off keeps you out of skill listings and search. */
+export async function setOffersWork(profileId: string, value: boolean): Promise<void> {
+  const { error } = await supabase.from("profiles").update({ offers_work: value }).eq("id", profileId);
+  if (error) throw error;
+}
+
+/** The one-time questions (8900): worker or hiring, and who can call. */
+export async function saveSetupChoices(
+  profileId: string,
+  choices: { offersWork: boolean; callPermission: CallPermission },
+): Promise<void> {
+  const { error } = await supabase
+    .from("profiles")
+    .update({
+      offers_work: choices.offersWork,
+      call_permission: choices.callPermission,
+      setup_choices_at: new Date().toISOString(),
+    })
+    .eq("id", profileId);
+  if (error) throw error;
+}
+
+/**
+ * Phone numbers for a page of listing rows, in one request. RLS on
+ * profile_contacts returns only the rows this viewer may call, so a
+ * missing id means "no Call button" - the same rule as the profile page.
+ */
+export async function getCallableNumbers(profileIds: string[]): Promise<Record<string, string>> {
+  if (profileIds.length === 0) return {};
+  const { data, error } = await supabase.from("profile_contacts").select("profile_id,phone").in("profile_id", profileIds);
+  if (error) return {};
+  const out: Record<string, string> = {};
+  for (const row of (data ?? []) as { profile_id: string; phone: string | null }[]) {
+    if (row.phone) out[row.profile_id] = row.phone;
+  }
+  return out;
+}
+
+export type CommunityKind = "workers" | "hiring";
+
+/** The Duleko community (8900): everyone, members only. */
+export async function listCommunity(params: {
+  query?: string | null;
+  district?: string | null;
+  kind?: CommunityKind | null;
+  limit?: number;
+  offset?: number;
+}): Promise<CommunityPerson[]> {
+  const { data, error } = await supabase.rpc("community_people", {
+    p_query: params.query?.trim() ? params.query.trim() : null,
+    p_district: params.district ?? null,
+    p_kind: params.kind ?? null,
+    p_limit: params.limit ?? 30,
+    p_offset: params.offset ?? 0,
+  });
+  if (error) throw error;
+  return (data ?? []) as CommunityPerson[];
 }
 
 // The point lives in profile_locations, which only its owner can read

@@ -30,7 +30,7 @@ import { useSession } from "@/hooks/use-session";
 import { useGuestMode } from "@/hooks/use-guest-mode";
 import { usePresence } from "@/hooks/use-presence";
 import { useToast } from "@/hooks/use-toast";
-import { SEARCH_PAGE, listSkills, searchWorkers } from "@/lib/queries";
+import { SEARCH_PAGE, getCallableNumbers, listSkills, searchWorkers } from "@/lib/queries";
 import { getCurrentPosition } from "@/lib/geolocation";
 import { ALL_DISTRICTS, districtLabel, provinceOfDistrict } from "@/lib/nepal";
 import { errorMessage } from "@/lib/supabase";
@@ -153,6 +153,17 @@ export function SearchScreen() {
 
   const workers = results.data?.pages.flat() ?? [];
   const online = usePresence(workers.map((w) => w.id));
+
+  // Numbers for the Call buttons, a page at a time. RLS hands back only
+  // the people this viewer may call; the rest get a Request button.
+  const workerIds = workers.map((w) => w.id).filter((id) => id !== profile?.id);
+  const callable = useQuery({
+    queryKey: ["callable-numbers", profile?.id, workerIds],
+    queryFn: () => getCallableNumbers(workerIds),
+    enabled: Boolean(profile) && workerIds.length > 0,
+    staleTime: 5 * 60_000,
+    placeholderData: (previous) => previous,
+  });
 
   function update(patch: Partial<SearchFilters>) {
     navigate({ to: "/search", search: { ...filters, ...patch } as SearchFilters });
@@ -412,6 +423,8 @@ export function SearchScreen() {
                     worker={worker}
                     online={online[worker.id]}
                     showAvailability={!filters.available}
+                    phone={callable.data?.[worker.id] ?? null}
+                    onCallSignIn={profile ? undefined : requestSignIn}
                     onRequest={
                       worker.id === profile?.id
                         ? undefined

@@ -18,6 +18,7 @@ import {
 } from "@/components/duleko/Layout";
 import { WelcomeWalkthrough, hasSeenWalkthrough } from "@/components/duleko/WelcomeWalkthrough";
 import { WorkAreaPrompt } from "@/components/duleko/WorkAreaPrompt";
+import { SetupChoicesDialog, needsSetupChoices } from "@/components/duleko/SetupChoicesDialog";
 import { CallDealPrompt } from "@/components/duleko/calls/CallDealParts";
 import { JobDoneCheckPrompt } from "@/components/duleko/JobDoneCheckPrompt";
 import { FullPageLoader } from "@/components/ui/states";
@@ -265,8 +266,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <TopNav />
       {children}
       <BottomNav />
-      {showWalkthrough && <WelcomeWalkthrough onDone={() => setShowWalkthrough(false)} />}
-      <WorkAreaPrompt />
+      {/* One question at a time, in this order: worker or hiring and who
+          can call (8900), then the work area, then the walkthrough. */}
+      <SetupChoicesDialog />
+      {!needsSetupChoices(profile) && <WorkAreaPrompt />}
+      {showWalkthrough && !needsSetupChoices(profile) && profile.location_consent != null && (
+        <WelcomeWalkthrough onDone={() => setShowWalkthrough(false)} />
+      )}
       <CallDealPrompt />
       <JobDoneCheckPrompt />
     </div>

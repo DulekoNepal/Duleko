@@ -36,11 +36,12 @@ import { AreaPickerDialog, JobCard, JobCardSkeleton } from "@/components/duleko/
 import { PostJobDialog } from "@/components/duleko/jobs/PostJobDialog";
 import { useI18n, type StringKey } from "@/lib/i18n";
 import { useSession } from "@/hooks/use-session";
+import { Avatar } from "@/components/ui/avatar";
 import { useGuestMode } from "@/hooks/use-guest-mode";
 import { useHomeArea } from "@/hooks/use-home-area";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useMyLocation } from "@/hooks/use-my-location";
-import { countPendingForMe, listJobPosts, listNotices, listSkills, searchWorkers, skillCounts } from "@/lib/queries";
+import { countPendingForMe, listCommunity, listJobPosts, listNotices, listSkills, searchWorkers, skillCounts } from "@/lib/queries";
 import { districtLabel, municipalityLabel } from "@/lib/nepal";
 import { cn, formatNumber, initials, skillName, todayKey } from "@/lib/utils";
 import type { JobPostKind, Profile, Skill, SkillCategory, WorkerCardData } from "@/lib/types";
@@ -227,6 +228,10 @@ export function HomeScreen() {
           <div className="grid min-w-0 gap-5 md:gap-6 lg:col-span-2 lg:grid-cols-2 lg:items-start lg:gap-x-7">
             <RecentPosts kind="hire" area={area} where={where} onPost={() => postJob("hire")} delay={90} />
             <RecentPosts kind="offer" area={area} where={where} onPost={() => postJob("offer")} delay={105} />
+          </div>
+
+          <div className="min-w-0 lg:col-span-2">
+            <CommunityEntry />
           </div>
 
           <aside className="min-w-0 space-y-5 md:space-y-6 lg:col-start-2 lg:row-start-1">
@@ -955,6 +960,46 @@ function PersonCard({ worker }: { worker: WorkerCardData }) {
           )}
         </span>
       </span>
+    </Link>
+  );
+}
+
+/**
+ * The way into the Duleko community (8900), near the bottom of Home:
+ * everyone on Duleko, hiring and working, to find people and make friends.
+ * A few faces for members; guests get the log-in screen when they tap it.
+ */
+function CommunityEntry() {
+  const { t } = useI18n();
+  const { profile } = useSession();
+  const faces = useQuery({
+    queryKey: ["community", "home-faces"],
+    queryFn: () => listCommunity({ limit: 5 }),
+    enabled: Boolean(profile),
+    staleTime: 10 * 60_000,
+  });
+
+  return (
+    <Link
+      to="/community"
+      className="animate-in-up flex items-center gap-3 rounded-2xl border border-slate-200 bg-surface p-3.5 shadow-sm transition-colors hover:border-brand-300 hover:bg-brand-50/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+      style={{ "--delay": "120ms" } as CSSProperties}
+    >
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
+        <Users className="h-5 w-5" aria-hidden />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[15px] font-bold tracking-tight text-slate-900">{t("communityTitle")}</span>
+        <span className="block truncate text-xs text-slate-500">{t("communityHomeHint")}</span>
+      </span>
+      {(faces.data?.length ?? 0) > 0 && (
+        <span className="hidden shrink-0 -space-x-2 sm:flex" aria-hidden>
+          {faces.data!.map((p) => (
+            <Avatar key={p.id} name={p.full_name} src={p.avatar_url} size={28} className="ring-2 ring-surface" />
+          ))}
+        </span>
+      )}
+      <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
     </Link>
   );
 }

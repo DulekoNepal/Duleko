@@ -178,6 +178,12 @@ const friendsRoute = createRoute({
   component: lazyRouteComponent(() => import("@/routes/FriendsScreen"), "FriendsScreen"),
 });
 
+const communityRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/community",
+  component: lazyRouteComponent(() => import("@/routes/CommunityScreen"), "CommunityScreen"),
+});
+
 const chatRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/chat/$otherId",
@@ -406,6 +412,7 @@ const routeTree = rootRoute.addChildren([
   notificationsRoute,
   profileRoute,
   friendsRoute,
+  communityRoute,
   chatRoute,
   chatsRoute,
   feesRoute,

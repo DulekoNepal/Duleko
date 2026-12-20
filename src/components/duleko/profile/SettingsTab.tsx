@@ -4,7 +4,7 @@ import { ArrowLeft, Eye, Gift, Info, KeyRound, Smartphone, Languages, LogOut, Ma
 import { AppearancePicker } from "@/components/duleko/AppearancePicker";
 import { InviteFriendsDialog } from "@/components/duleko/profile/InviteFriendsDialog";
 import { CalendarPicker } from "@/components/duleko/CalendarPicker";
-import { ContactPrivacyRows } from "@/components/duleko/ContactPrivacyRows";
+import { ContactPrivacyRows, OffersWorkRow } from "@/components/duleko/ContactPrivacyRows";
 import { DulekoPagesHub } from "@/components/duleko/DulekoPagesHub";
 import { MobileNumberInput, PinField } from "@/components/duleko/PhonePinFields";
 import { ListGroup, ListRow } from "@/components/duleko/SettingsList";
@@ -140,6 +140,7 @@ export function SettingsTab({ onOpenAbout }: { onOpenAbout: () => void }) {
 
         <div className="min-w-0 space-y-5">
           <ListGroup title={t("settingsPrivacy")}>
+            <OffersWorkRow />
             <WorkAreaRow />
             <ContactPrivacyRows />
           </ListGroup>

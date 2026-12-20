@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { Check, ChevronDown, MessageSquare, Phone } from "lucide-react";
+import { Briefcase, Check, ChevronDown, MessageSquare, Phone } from "lucide-react";
 import { ListRow } from "@/components/duleko/SettingsList";
+import { Switch } from "@/components/ui/switch";
 import { useI18n, type StringKey } from "@/lib/i18n";
 import { useSession } from "@/hooks/use-session";
 import { useToast } from "@/hooks/use-toast";
-import { setCallPermission } from "@/lib/queries";
+import { setCallPermission, setOffersWork } from "@/lib/queries";
 import { errorMessage } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import type { CallPermission } from "@/lib/types";
@@ -32,15 +33,19 @@ export function callChoice(value: CallPermission | null | undefined): CallPermis
 export function CallPermissionChoice({
   value,
   onChange,
+  title,
 }: {
-  value: CallPermission;
+  /** null: nothing picked yet (the welcome questions ask without a default). */
+  value: CallPermission | null;
   onChange: (value: CallPermission) => void;
+  title?: string;
 }) {
   const { t } = useI18n();
+  const heading = title ?? t("callSettingTitle");
   return (
     <div className="mb-3.5">
-      <p className="mb-1.5 text-[13px] font-medium text-slate-700">{t("callSettingTitle")}</p>
-      <div role="radiogroup" aria-label={t("callSettingTitle")} className="space-y-1.5">
+      <p className="mb-1.5 text-[13px] font-medium text-slate-700">{heading}</p>
+      <div role="radiogroup" aria-label={heading} className="space-y-1.5">
         {OPTIONS.map(({ value: option, label, hint }) => {
           const selected = value === option;
           return (
@@ -154,5 +159,45 @@ export function ContactPrivacyRows() {
         trailing={<span className="shrink-0 text-sm text-slate-500">{t("chatEveryone")}</span>}
       />
     </>
+  );
+}
+
+/**
+ * "Show me as a worker" (8900). Off keeps someone out of skill listings,
+ * search, the map and new-job alerts; their skills stay on their profile
+ * and the Duleko community still lists them.
+ */
+export function OffersWorkRow() {
+  const { t } = useI18n();
+  const { profile, refreshProfile } = useSession();
+  const { toast } = useToast();
+
+  const save = useMutation({
+    mutationFn: (value: boolean) => setOffersWork(profile!.id, value),
+    onSuccess: async (_, value) => {
+      await refreshProfile();
+      toast(t(value ? "offersWorkOnSaved" : "offersWorkOffSaved"));
+    },
+    onError: (error) => toast(errorMessage(error), "error"),
+  });
+
+  if (!profile) return null;
+  const checked = save.isPending && save.variables != null ? save.variables : profile.offers_work;
+
+  return (
+    <ListRow
+      icon={Briefcase}
+      title={t("offersWorkTitle")}
+      hint={t(checked ? "offersWorkOnHint" : "offersWorkOffHint")}
+      trailing={
+        <Switch
+          size="sm"
+          checked={checked}
+          disabled={save.isPending}
+          onChange={(next) => save.mutate(next)}
+          aria-label={t("offersWorkTitle")}
+        />
+      }
+    />
   );
 }

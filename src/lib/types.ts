@@ -68,6 +68,10 @@ export interface Profile {
   location_consent: "granted" | "declined" | null;
   /** Who may see this person's phone number (and so use the Call button). */
   call_permission: CallPermission;
+  /** "Show me as a worker" (8900). Off: kept out of skill listings and search, skills stay on the profile. */
+  offers_work: boolean;
+  /** When the one-time questions (worker or hiring, who can call) were answered. null = ask. */
+  setup_choices_at: string | null;
   created_at: string;
   updated_at: string;
   /** Set once staff approve this person's ID check. */
@@ -122,6 +126,22 @@ export interface WorkerCardData {
   staff_role: StaffRole | null;
   /** Has a staff-checked certificate (8300). */
   skill_verified?: boolean;
+}
+
+/** One person in the Duleko community list (8900). */
+export interface CommunityPerson {
+  id: string;
+  full_name: string;
+  avatar_url: string | null;
+  district: string | null;
+  municipality: string | null;
+  /** Listed as a worker (switch on and at least one skill). */
+  offers_work: boolean;
+  is_verified: boolean;
+  staff_role: StaffRole | null;
+  skill_verified: boolean;
+  skills: Skill[];
+  is_friend: boolean;
 }
 
 export type CancellationReason =

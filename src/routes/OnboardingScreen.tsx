@@ -28,9 +28,9 @@ import { cn, isValidNepaliPhone, normalisePhone, skillName } from "@/lib/utils";
 
 /**
  * Three short steps, one question each: who you are, where you are, what
- * you do. Everything else - who may call you (it starts at "people I've
- * accepted work from"), about you, payment details, ward and area - waits
- * in Profile for when it's needed, so joining takes a minute.
+ * you do. Worker or hiring and who may call you are asked once right
+ * after (SetupChoicesDialog); about you, payment details, ward and area
+ * wait in Profile for when they're needed, so joining takes a minute.
  */
 const STEPS: { title: StringKey; blurb: StringKey }[] = [
   { title: "onbNameTitle", blurb: "onbNameBlurb" },
@@ -110,6 +110,9 @@ export function OnboardingScreen() {
         ward: location.ward,
         locality: location.locality,
         language: lang,
+        // Picked skills = a worker; "I'm only hiring" = not listed (8900).
+        // The welcome questions right after joining ask again to be sure.
+        offers_work: withSkills && skillIds.length > 0,
       };
       const profile = existing
         ? await updateProfile(existing.id, profileInput)
