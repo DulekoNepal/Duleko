@@ -722,7 +722,7 @@ The same React app wrapped with **Capacitor 8**.
 | | |
 |---|---|
 | App id | `com.duleko.app` |
-| Current version | `1.8` (versionCode `12`) |
+| Current version | `1.9` (versionCode `13`) |
 | SDK | min 24 (Android 7.0), target and compile 36 |
 | Native plugins | App, Browser, Status Bar, Splash Screen, Geolocation, Share, Clipboard, Filesystem, Badge, App Update |
 | Native code | `MainActivity`, `PhoneAlertsPlugin` and `PhoneAlertsWorker` (Java) |
@@ -741,6 +741,7 @@ one-time code for a session (PKCE).
 
 | Version | Code | Date | Highlights |
 |---|---|---|---|
+| 1.9 | 13 | 25 Dec 2026 | Name and age changes go through a request the Duleko team approves (one document, then your PIN, password or an email code), and the profile redrawn as plain cards: a plain photo border, your level under your name, your top skill small in the cover's corner, and someone else's profile laid out like your own |
 | 1.8 | 12 | 20 Dec 2026 | Worker plans replace the fee (the app shows your plan and calls left; plans are bought on the website), a "Show me as a worker" switch, a Community tab with everyone on Duleko, Call on search results and Home cards, staff always on Premium, profile covers with real photos of nearby places, and a redrawn busy-days calendar, payment cards and profile |
 | 1.7 | 11 | 4 Nov 2026 | Forgot PIN: a code to your email, or a request the Duleko team approves with no call; staff PIN resets screen; the app offers each new version from Google Play as soon as it opens |
 | 1.6 | 10 | 31 Oct 2026 | Email sign-up with a 4-digit code and 4-digit PINs, a new sign-in and Home, Duleko-made covers that follow the time of day, a green/orange verified badge from ID and certificate checks, Get verified in two steps, account setup in three steps, who can call you, an investor form, and staff settling disputed deals |

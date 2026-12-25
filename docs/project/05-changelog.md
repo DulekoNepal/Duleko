@@ -22,7 +22,8 @@ All builds are in `release-builds/` (gitignored) as `duleko-v<version>-code<code
 
 | Version | Code | Date | Highlights |
 |---|---|---|---|
-| **1.8** | 12 | 20 Dec 2026 | Worker plans replace the fee (shown in the app, bought on the website); "Show me as a worker" switch; Community tab; Call on search results and Home cards; staff always Premium; covers with real photos of nearby places; redrawn calendar, payment cards and profile |
+| **1.9** | 13 | 25 Dec 2026 | Name and age change requests the team approves (a document, then PIN, password or email code); profile redrawn as plain cards: plain photo border, level under the name, top skill small in the cover's corner, other people's profiles laid out like your own |
+| 1.8 | 12 | 20 Dec 2026 | Worker plans replace the fee (shown in the app, bought on the website); "Show me as a worker" switch; Community tab; Call on search results and Home cards; staff always Premium; covers with real photos of nearby places; redrawn calendar, payment cards and profile |
 | 1.7 | 11 | 4 Nov 2026 | Forgot PIN by email code or a team-approved request (no call); staff PIN resets; Google Play's update screen as soon as a new version is out |
 | 1.6 | 10 | 31 Oct 2026 | Email sign-up with a 4-digit code; 4-digit PINs; new sign-in and Home; Duleko-made covers that follow the time of day; green/orange badge from ID and certificate checks; Get verified in two steps; account setup in three steps; new "Who can call me" choices; investor form; staff settle disputed deals |
 | 1.5 | 9 | 20 Oct 2026 | Vet skill; the hirer confirms a job is done; remembered login; referral codes; price per hour/day/km; full-screen profile photos; Staff tab; faster chat; keyboard kept out of the way |
@@ -33,7 +34,7 @@ All builds are in `release-builds/` (gitignored) as `duleko-v<version>-code<code
 | 1.0 | 4 | 20 Sep 2026 | Compact header and tab bar; fixed system-bar overlap |
 | 1.0 | 3 | 19 Sep 2026 | First release build |
 
-Next release: **1.9, code 13**.
+Next release: **2.0, code 14**.
 
 ---
 
