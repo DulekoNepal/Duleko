@@ -58,12 +58,12 @@ Next release: **1.9, code 13**.
 
 ## Database migrations
 
-All 87 files in `supabase/migrations/`, in the order they must run. For each: the new tables,
+All 94 files in `supabase/migrations/`, in the order they must run. For each: the new tables,
 columns, functions, triggers, policies and cron jobs it adds (generated), and the file's own
 explanation. Older files number their title by position (`0001`, `0018`…); the filename's
 `NNNN00` is the real order.
 
-**The next migration is `9300`.**
+**The next migration is `9500`.**
 
 <!-- GEN:migrations -->
 ### 0001 :: Core schema
@@ -2444,6 +2444,63 @@ never pick a plan, and nothing moves them to Free.
 Nothing in worker_plans or plan_payments is changed or deleted.
 Someone whose staff role is taken away goes back to whatever
 worker_plans says (Free, normally).
+
+Safe to run more than once.
+```
+</details>
+
+### 9400 :: Name and age changes are checked by the team
+
+`20260101009400_profile_change_requests.sql`
+
+- **New tables:** `profile_change_requests`, `identity_checks`
+- **New functions:** `decorate_profile_change_delivery`, `guard_identity_fields`, `my_sign_in_methods`, `account_password_matches`, `profile_change_reject_text`, `request_profile_change`, `cancel_profile_change`, `staff_profile_changes`, `count_profile_changes_waiting`, `decide_profile_change`
+- **Triggers:** `trg_notification_deliveries_profile_change on notification_deliveries`, `trg_profiles_guard_identity on profiles`
+- **Policies written:** 1
+
+<details><summary>What the file says about itself</summary>
+
+```text
+Run after 9300. Then redeploy the function (it checks the PIN or
+password before a request can be sent):
+  supabase functions deploy account-auth --no-verify-jwt
+
+Until now anyone without an ID check could rename their profile at
+will, and a verified member had to ask staff to take the badge away
+first (6600). Now a name or an age changes the way a bank would do it:
+
+  1. Profile > Edit > "Request a change" next to the name (or age).
+     The member types the new one and why, adds a photo of one legal
+     document that shows it (national ID, citizenship, driving licence
+     or passport), and confirms it's them with their PIN or password -
+     or a code sent to their email, for a Google account with neither.
+  2. Staff compare the document with the new value at /staff/changes
+     and approve or reject it with a reason.
+  3. Approved: the profile changes right away and the member gets an
+     alert. A verified badge stays - staff have just seen an ID with
+     the new name on it. Rejected: an alert with the reason; they can
+     send a new request.
+
+Still free, no request needed:
+  * Spacing and capital letters ("ram  bahadur" -> "Ram Bahadur").
+  * An age given for the first time, and one year more (a birthday).
+  * Anything in a new profile's first 24 hours (a typo at sign-up),
+    unless its ID was checked in that time.
+
+  profile_change_requests        one row per request, kept for the record
+  identity_checks                "it's really me": written only by the
+                                 account-auth function once a PIN,
+                                 password or email code checks out.
+                                 One check sends one request, within
+                                 10 minutes.
+  guard_identity_fields()        the profiles trigger (replaces 6600's)
+  my_sign_in_methods()           which ways this account can confirm
+  request_profile_change()       send a request
+  cancel_profile_change()        the member takes it back
+  staff_profile_changes()        the staff screen, a page at a time
+  count_profile_changes_waiting()  the count on Profile > Staff
+  decide_profile_change()        staff approve or reject
+  account_password_matches()     for the function only
 
 Safe to run more than once.
 ```

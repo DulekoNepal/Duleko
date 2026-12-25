@@ -14,6 +14,8 @@ import { errorMessage } from "@/lib/supabase";
 import type { Certificate, UserSkillDetail } from "@/lib/types";
 import { cn, formatMoney, formatNumber, locationLine, skillName } from "@/lib/utils";
 import type { EditorKind } from "./ProfileEditors";
+import { ChangeStatusCard } from "./ChangeStatusCard";
+import type { ProfileChangeField } from "@/lib/profile-changes";
 import { PhotoPicker, type PhotoUpload } from "./ProfileHero";
 import {
   AboutText,
@@ -40,9 +42,20 @@ const TILE = "min-w-0 rounded-xl bg-slate-50 ring-1 ring-inset ring-slate-200/70
  * a column beside the rest. Reviews open from the header's Rating and
  * Reviews numbers instead (ReviewsDialog).
  */
-export function OverviewTab({ onEdit, avatar }: { onEdit: (kind: EditorKind) => void; avatar: PhotoUpload }) {
+export function OverviewTab({
+  onEdit,
+  onRequestChange,
+  avatar,
+}: {
+  onEdit: (kind: EditorKind) => void;
+  onRequestChange: (field: ProfileChangeField) => void;
+  avatar: PhotoUpload;
+}) {
   return (
     <div className="flex flex-col gap-3 md:gap-4">
+      {/* A name or age change waiting, or just decided (9400). */}
+      <ChangeStatusCard onRequest={onRequestChange} />
+
       {/* Either card may be gone (done, or already verified): the other then takes the row. */}
       <div className="grid grid-cols-1 gap-3 empty:hidden md:gap-4 @3xl:grid-cols-2 @3xl:[&>*:only-child]:col-span-2">
         <FinishProfileCard onEdit={onEdit} avatar={avatar} />

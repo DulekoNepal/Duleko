@@ -88,20 +88,20 @@ export const kycStrings = {
   kycCardTryAgain: ["Send again", "फेरि पठाउनुहोस्"],
   kycCardView: ["View", "हेर्नुहोस्"],
   kycNameLocked: [
-    "Your name was checked against your ID, so it can't be changed here. To change it, contact Duleko.",
-    "तपाईंको नाम परिचयपत्रसँग जाँच गरिएको छ, त्यसैले यहाँबाट बदल्न मिल्दैन। बदल्न डुलेकोलाई सम्पर्क गर्नुहोस्।",
+    "Your name was checked against your ID. To change it, send a request with a legal document; your badge stays once it's approved.",
+    "तपाईंको नाम परिचयपत्रसँग जाँच गरिएको छ। बदल्न कानुनी कागजातसहित अनुरोध पठाउनुहोस्; स्वीकृत भएपछि पनि ब्याज रहन्छ।",
   ],
   kycAgeLocked: [
-    "Checked against your ID. To change it, contact Duleko.",
-    "परिचयपत्रसँग जाँच गरिएको। बदल्न डुलेकोलाई सम्पर्क गर्नुहोस्।",
+    "Checked against your ID. To change it, send a request with a legal document.",
+    "परिचयपत्रसँग जाँच गरिएको। बदल्न कानुनी कागजातसहित अनुरोध पठाउनुहोस्।",
   ],
   errNameLockedVerified: [
-    "Your name is verified from your ID. To change it, contact Duleko.",
-    "तपाईंको नाम परिचयपत्रबाट प्रमाणित छ। बदल्न डुलेकोलाई सम्पर्क गर्नुहोस्।",
+    "Your name is verified from your ID. Use Request a name change.",
+    "तपाईंको नाम परिचयपत्रबाट प्रमाणित छ। नाम परिवर्तनको अनुरोध पठाउनुहोस्।",
   ],
   errAgeLockedVerified: [
-    "Your age is verified from your ID. To change it, contact Duleko.",
-    "तपाईंको उमेर परिचयपत्रबाट प्रमाणित छ। बदल्न डुलेकोलाई सम्पर्क गर्नुहोस्।",
+    "Your age is verified from your ID. Use Request an age change.",
+    "तपाईंको उमेर परिचयपत्रबाट प्रमाणित छ। उमेर परिवर्तनको अनुरोध पठाउनुहोस्।",
   ],
   kycViewId: ["View ID", "परिचयपत्र हेर्नुहोस्"],
   kycViewIdTitle: ["{name}'s ID", "{name}को परिचयपत्र"],

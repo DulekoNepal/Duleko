@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ShieldCheck } from "lucide-react";
+import { ArrowRight, Cake, Check, ShieldCheck } from "lucide-react";
 import { CallPermissionChoice, callChoice } from "@/components/duleko/ContactPrivacyRows";
 import { LocationFields, type LocationValue } from "@/components/duleko/LocationFields";
 import { SkillPicker } from "@/components/duleko/SkillGrid";
@@ -20,9 +20,11 @@ import {
   type UserSkillInput,
 } from "@/lib/queries";
 import { errorMessage } from "@/lib/supabase";
-import { cn, formatNumber, isValidNepaliPhone, normalisePhone, skillName } from "@/lib/utils";
+import { cn, formatClockTime, formatDayLabel, formatNumber, isValidNepaliPhone, normalisePhone, skillName } from "@/lib/utils";
+import { freeEditUntil, type ProfileChangeField } from "@/lib/profile-changes";
 import type { CallPermission } from "@/lib/types";
 import { useMyProfileData } from "./use-my-profile-data";
+import { PendingNotice, useMyProfileChanges } from "./ChangeRequestDialog";
 
 /** Which part of the profile is being edited - one focused sheet each. */
 export type EditorKind = "intro" | "details" | "skills";
@@ -31,11 +33,20 @@ export type EditorKind = "intro" | "details" | "skills";
  * Every editor on your Profile. Each is a short sheet for one section,
  * saved on its own - change your phone without touching your skills.
  */
-export function ProfileEditors({ open, onClose }: { open: EditorKind | null; onClose: () => void }) {
+export function ProfileEditors({
+  open,
+  onClose,
+  onRequestChange = () => {},
+}: {
+  open: EditorKind | null;
+  onClose: () => void;
+  /** Name or age: opens the request the Duleko team checks (9400). Only Profile opens those two sheets. */
+  onRequestChange?: (field: ProfileChangeField) => void;
+}) {
   return (
     <>
-      <IntroEditor open={open === "intro"} onClose={onClose} />
-      <DetailsEditor open={open === "details"} onClose={onClose} />
+      <IntroEditor open={open === "intro"} onClose={onClose} onRequestChange={onRequestChange} />
+      <DetailsEditor open={open === "details"} onClose={onClose} onRequestChange={onRequestChange} />
       <SkillsEditor open={open === "skills"} onClose={onClose} />
     </>
   );
@@ -78,6 +89,55 @@ function SaveFooter({
   );
 }
 
+/** "Today, 9:41 pm" - when a new profile's free edits end. */
+function untilText(until: Date, lang: "en" | "ne"): string {
+  const iso = until.toISOString();
+  return `${formatDayLabel(iso, lang)}, ${formatClockTime(iso, lang)}`;
+}
+
+/**
+ * Under a locked name or age: why it's locked, and the way to change it -
+ * or the request already waiting, with Cancel.
+ */
+function LockedFieldNote({
+  field,
+  verified,
+  onRequest,
+  extra,
+}: {
+  field: ProfileChangeField;
+  verified: boolean;
+  onRequest: () => void;
+  /** Another way out first, e.g. "Had a birthday?". */
+  extra?: React.ReactNode;
+}) {
+  const { t } = useI18n();
+  const changes = useMyProfileChanges();
+  const pending = changes.data?.find((c) => c.field === field && c.status === "pending");
+  if (pending) return <PendingNotice field={field} value={pending.new_value} requestId={pending.id} className="mb-3.5" />;
+  const text =
+    field === "age" ? t(verified ? "kycAgeLocked" : "changeAgeLocked") : t(verified ? "kycNameLocked" : "changeNameLocked");
+  return (
+    <div className="mb-3.5 rounded-xl bg-brand-50 px-3 py-2.5 text-xs leading-relaxed text-brand-900">
+      <p className="flex items-start gap-2">
+        <ShieldCheck className="mt-px h-3.5 w-3.5 shrink-0 text-brand-700" aria-hidden />
+        <span id={`profile-${field}-locked`}>{text}</span>
+      </p>
+      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5 pl-5.5">
+        {extra}
+        <button
+          type="button"
+          onClick={onRequest}
+          className="inline-flex items-center gap-1 font-semibold text-brand-700 hover:text-brand-800"
+        >
+          {t(field === "age" ? "changeRequestAge" : "changeRequestName")}
+          <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /** A small heading that splits a longer sheet into parts. */
 function SheetSection({ title, children, className }: { title: string; children: React.ReactNode; className?: string }) {
   const id = useId();
@@ -95,7 +155,15 @@ function SheetSection({ title, children, className }: { title: string; children:
 // Intro: name, headline, about
 // ---------------------------------------------------------------------
 
-function IntroEditor({ open, onClose }: { open: boolean; onClose: () => void }) {
+function IntroEditor({
+  open,
+  onClose,
+  onRequestChange,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onRequestChange: (field: ProfileChangeField) => void;
+}) {
   const { t, lang } = useI18n();
   const { profile, refreshProfile } = useSession();
   const { toast } = useToast();
@@ -103,7 +171,10 @@ function IntroEditor({ open, onClose }: { open: boolean; onClose: () => void }) 
   const [headline, setHeadline] = useState("");
   const [about, setAbout] = useState("");
   const [nameError, setNameError] = useState<string | null>(null);
-  const nameLocked = Boolean(profile?.is_verified);
+  // 9400: after a new profile's first day (or once its ID is checked) a
+  // name changes only through a request the team checks.
+  const freeUntil = profile ? freeEditUntil(profile) : null;
+  const nameLocked = !freeUntil;
   const rule = useTextRule();
 
   useEffect(() => {
@@ -148,29 +219,27 @@ function IntroEditor({ open, onClose }: { open: boolean; onClose: () => void }) 
       title={t("profileEditIntro")}
       footer={<SaveFooter onCancel={onClose} onSave={submit} saving={save.isPending} />}
     >
-      <Field label={t("yourName")} error={nameError ?? (nameLocked ? undefined : rule(name))}>
+      <Field
+        label={t("yourName")}
+        hint={freeUntil ? t("changeFreeUntil", { time: untilText(freeUntil, lang) }) : undefined}
+        error={nameError ?? (nameLocked ? undefined : rule(name))}
+        className={cn(nameLocked && "mb-2")}
+      >
         <Input
           value={name}
           onChange={(e) => {
             setName(e.target.value);
             setNameError(null);
           }}
-          // 6600: a verified name is the name on the ID - staff change it.
           readOnly={nameLocked}
-          aria-describedby={nameLocked ? "profile-name-locked" : undefined}
+          aria-describedby={nameLocked ? "profile-full_name-locked" : undefined}
           className={cn(nameLocked && "cursor-not-allowed bg-slate-50 text-slate-600")}
           maxLength={80}
           autoComplete="name"
         />
       </Field>
       {nameLocked && (
-        <p
-          id="profile-name-locked"
-          className="-mt-2 mb-3.5 flex items-start gap-2 rounded-xl bg-brand-50 px-3 py-2 text-xs leading-relaxed text-brand-800"
-        >
-          <ShieldCheck className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />
-          {t("kycNameLocked")}
-        </p>
+        <LockedFieldNote field="full_name" verified={Boolean(profile?.is_verified)} onRequest={() => onRequestChange("full_name")} />
       )}
       <Field label={`${t("bio")} (${t("optional")})`} hint={t("bioHint")} error={rule(headline)}>
         <Input
@@ -205,7 +274,15 @@ function IntroEditor({ open, onClose }: { open: boolean; onClose: () => void }) 
 // Contact & details: phones, where you are, age and education
 // ---------------------------------------------------------------------
 
-function DetailsEditor({ open, onClose }: { open: boolean; onClose: () => void }) {
+function DetailsEditor({
+  open,
+  onClose,
+  onRequestChange,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onRequestChange: (field: ProfileChangeField) => void;
+}) {
   const { t, lang } = useI18n();
   const { profile, refreshProfile } = useSession();
   const { contact } = useMyProfileData();
@@ -245,13 +322,17 @@ function DetailsEditor({ open, onClose }: { open: boolean; onClose: () => void }
   }, [open]);
 
   const ageNumber = age.trim() ? Number(age) : null;
-  // 6600: once verified, an age already given stays as the ID says.
-  const ageLocked = Boolean(profile?.is_verified && profile.age != null);
+  // 9400: an age already given changes through a request the team checks,
+  // after a new profile's first day - except one year more, a birthday.
+  const freeUntil = profile ? freeEditUntil(profile) : null;
+  const ageLocked = Boolean(profile && profile.age != null && !freeUntil);
+  const birthday = profile?.age != null && profile.age < 100 ? profile.age + 1 : null;
+  const ageChanged = ageNumber !== (profile?.age ?? null);
 
   const save = useMutation({
     mutationFn: async () => {
       await updateProfile(profile!.id, {
-        ...(ageLocked ? {} : { age: ageNumber }),
+        ...(!ageLocked || (ageChanged && ageNumber === birthday) ? { age: ageNumber } : {}),
         education: education.trim() || null,
         province: location.province,
         district: location.district,
@@ -312,7 +393,6 @@ function DetailsEditor({ open, onClose }: { open: boolean; onClose: () => void }
           <div className="grid grid-cols-1 gap-x-3 sm:grid-cols-[8rem_minmax(0,1fr)]">
             <Field
               label={ageLocked ? t("age") : `${t("age")} (${t("optional")})`}
-              hint={ageLocked ? t("kycAgeLocked") : undefined}
               error={errors.age}
             >
               <Input
@@ -323,6 +403,7 @@ function DetailsEditor({ open, onClose }: { open: boolean; onClose: () => void }
                 value={age}
                 onChange={(e) => setAge(e.target.value)}
                 readOnly={ageLocked}
+                aria-describedby={ageLocked ? "profile-age-locked" : undefined}
                 className={cn(ageLocked && "cursor-not-allowed bg-slate-50 text-slate-600")}
               />
             </Field>
@@ -330,6 +411,25 @@ function DetailsEditor({ open, onClose }: { open: boolean; onClose: () => void }
               <Input value={education} onChange={(e) => setEducation(e.target.value)} maxLength={100} />
             </Field>
           </div>
+          {ageLocked && (
+            <LockedFieldNote
+              field="age"
+              verified={Boolean(profile?.is_verified)}
+              onRequest={() => onRequestChange("age")}
+              extra={
+                birthday != null && ageNumber !== birthday ? (
+                  <button
+                    type="button"
+                    onClick={() => setAge(String(birthday))}
+                    className="inline-flex items-center gap-1 font-semibold text-brand-700 hover:text-brand-800"
+                  >
+                    <Cake className="h-3.5 w-3.5" aria-hidden />
+                    {t("changeBirthday", { age: formatNumber(birthday, lang) })}
+                  </button>
+                ) : undefined
+              }
+            />
+          )}
         </SheetSection>
       </div>
     </Dialog>

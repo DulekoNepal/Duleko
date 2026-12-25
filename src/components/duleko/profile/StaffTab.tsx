@@ -14,6 +14,7 @@ import {
   Pin,
   ShieldCheck,
   TrendingUp,
+  UserPen,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -30,6 +31,7 @@ import {
   getStaffPlanOverview,
   listOpenReports,
 } from "@/lib/queries";
+import { countProfileChangesWaiting } from "@/lib/profile-changes";
 import { cn, formatMoney, formatNumber } from "@/lib/utils";
 import type { StaffRole } from "@/lib/types";
 
@@ -63,6 +65,8 @@ export function StaffTab() {
   const plans = useQuery({ queryKey: ["staff-plan-overview"], queryFn: getStaffPlanOverview, enabled: isStaff });
   const investors = useQuery({ queryKey: ["investor-interests-new"], queryFn: countNewInvestorInterests, enabled: isStaff });
   const pinResets = useQuery({ queryKey: ["pin-resets-waiting"], queryFn: countPinResetsWaiting, enabled: isStaff });
+  // Name and age changes to check (9400).
+  const changes = useQuery({ queryKey: ["profile-changes-waiting"], queryFn: countProfileChangesWaiting, enabled: isStaff });
 
   if (!profile?.staff_role) return null;
 
@@ -76,7 +80,7 @@ export function StaffTab() {
     label: string;
     count: number | undefined;
     hint: string;
-    to: "/staff/verify" | "/moderation" | "/staff/plans" | "/staff/deals";
+    to: "/staff/verify" | "/staff/changes" | "/moderation" | "/staff/plans" | "/staff/deals";
   }[] = [
     {
       key: "kyc",
@@ -85,6 +89,14 @@ export function StaffTab() {
       count: kyc.data,
       hint: t("staffQueueKycHint"),
       to: "/staff/verify",
+    },
+    {
+      key: "changes",
+      icon: UserPen,
+      label: t("staffQueueChanges"),
+      count: changes.data,
+      hint: t("staffQueueChangesHint"),
+      to: "/staff/changes",
     },
     {
       key: "reports",
@@ -146,7 +158,8 @@ export function StaffTab() {
         <h3 className="px-1 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
           {t("staffNeedsAttention")}
         </h3>
-        <div className="grid grid-cols-2 gap-2 @2xl:grid-cols-4">
+        {/* Five tiles: two a row on a phone (the last one wide), all five in one row from tablet. */}
+        <div className="grid grid-cols-2 gap-2 [&>*:last-child:nth-child(odd)]:col-span-2 @2xl:grid-cols-5 @2xl:[&>*:last-child:nth-child(odd)]:col-span-1">
           {queue.map(({ key, icon: Icon, label, count, hint, to }) => {
             const busy = (count ?? 0) > 0;
             return (
@@ -263,6 +276,13 @@ export function StaffTab() {
       <ListGroup title={t("staffTools")}>
         <ListRow icon={ShieldCheck} title={t("moderation")} hint={t("staffToolModerationHint")} to="/moderation" />
         <ListRow icon={IdCard} title={t("kycQueueTitle")} hint={t("kycQueueSubtitle")} to="/staff/verify" />
+        <ListRow
+          icon={UserPen}
+          title={t("changesTitle")}
+          hint={t("staffToolChangesHint")}
+          to="/staff/changes"
+          trailing={changes.data ? <CountChevron count={changes.data} /> : undefined}
+        />
         <ListRow icon={Handshake} title={t("dealsTitle")} hint={t("staffToolDealsHint")} to="/staff/deals" />
         <ListRow
           icon={TrendingUp}

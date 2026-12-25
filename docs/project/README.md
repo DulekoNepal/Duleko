@@ -16,7 +16,7 @@ no keys, passwords or private IDs, only where each one lives.*
 | 2 | [Architecture and code](02-architecture-and-code.md) | How the pieces fit: stack, request paths, privacy model, where every screen and helper lives, Android native code, website/SEO |
 | 3 | [Database](03-database.md) | Every table and column, policies, triggers, storage buckets, cron jobs, settings, alert kinds |
 | 4 | [API reference](04-api.md) | Every edge function action, every RPC (arguments, return shape, who may call it, where the app calls it), Realtime, error codes |
-| 5 | [Changelog](05-changelog.md) | App releases, the build timeline, and all 87 migrations with what each one added |
+| 5 | [Changelog](05-changelog.md) | App releases, the build timeline, and all 94 migrations with what each one added |
 | 6 | [Setup and configuration](06-setup-and-config.md) | Every service, key, secret, env var and dashboard setting the project needs |
 | 7 | [Operations](07-operations.md) | Runbooks: ship a migration, the website, a function, an Android release; staff tasks; health checks; troubleshooting |
 | 8 | [Open items and decisions](08-open-items.md) | What is unfinished or risky, and the product decisions already made (so they aren't re-asked) |
@@ -49,7 +49,7 @@ markers, not inside them.
 <!-- GEN:stats -->
 | Migrations | Tables | Functions | Called by the app | Triggers | Policies | Cron jobs in migrations |
 |---|---|---|---|---|---|---|
-| 93 | 49 | 200 | 56 | 71 | 80 | 3 |
+| 94 | 51 | 209 | 62 | 72 | 81 | 3 |
 <!-- /GEN:stats -->
 
 *"Functions" counts every Postgres function, including trigger functions and small helpers.

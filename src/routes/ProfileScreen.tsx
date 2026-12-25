@@ -5,6 +5,7 @@ import { AppHeader, PageContainer } from "@/components/duleko/Layout";
 import { DulekoPagesHub } from "@/components/duleko/DulekoPagesHub";
 import { SignInRequiredScreen } from "@/components/duleko/SignInGate";
 import { CalendarTab } from "@/components/duleko/profile/CalendarTab";
+import { ChangeRequestDialog } from "@/components/duleko/profile/ChangeRequestDialog";
 import { OverviewTab } from "@/components/duleko/profile/OverviewTab";
 import { PaymentsTab } from "@/components/duleko/profile/PaymentsTab";
 import { ProfileEditors, type EditorKind } from "@/components/duleko/profile/ProfileEditors";
@@ -14,6 +15,7 @@ import { StickyTabBar, useStickyTabs } from "@/components/duleko/profile/Profile
 import { AboutDulekoView, SettingsTab } from "@/components/duleko/profile/SettingsTab";
 import { StaffTab } from "@/components/duleko/profile/StaffTab";
 import { useI18n, type StringKey } from "@/lib/i18n";
+import type { ProfileChangeField } from "@/lib/profile-changes";
 import { useSession } from "@/hooks/use-session";
 
 /** The tabs in the bar. About Duleko opens from Settings, so it has none. */
@@ -42,6 +44,8 @@ export function ProfileScreen() {
   const activeTab = tab === "about" ? "settings" : tab;
 
   const [editor, setEditor] = useState<EditorKind | null>(null);
+  // A name or age change request (9400). field null: the sheet asks which.
+  const [change, setChange] = useState<{ field: ProfileChangeField | null } | null>(null);
   const avatar = usePhotoUpload();
 
   const sticky = useStickyTabs(tab);
@@ -76,6 +80,12 @@ export function ProfileScreen() {
       replace: true,
       resetScroll: false,
     });
+  }
+
+  // From an editor: that sheet closes first, so only one is ever open.
+  function requestChange(field: ProfileChangeField | null) {
+    setEditor(null);
+    setChange({ field });
   }
 
   function jump(target: StatTarget) {
@@ -113,16 +123,19 @@ export function ProfileScreen() {
           key={tab}
           className="@container animate-in-up"
         >
-          {tab === "overview" && <OverviewTab onEdit={setEditor} avatar={avatar} />}
+          {tab === "overview" && <OverviewTab onEdit={setEditor} onRequestChange={requestChange} avatar={avatar} />}
           {tab === "calendar" && <CalendarTab />}
           {tab === "payments" && <PaymentsTab />}
-          {tab === "settings" && <SettingsTab onOpenAbout={() => selectTab("about")} />}
+          {tab === "settings" && (
+            <SettingsTab onOpenAbout={() => selectTab("about")} onRequestChange={() => requestChange(null)} />
+          )}
           {tab === "staff" && <StaffTab />}
           {tab === "about" && <AboutDulekoView onBack={() => selectTab("settings")} />}
         </div>
       </PageContainer>
 
-      <ProfileEditors open={editor} onClose={() => setEditor(null)} />
+      <ProfileEditors open={editor} onClose={() => setEditor(null)} onRequestChange={requestChange} />
+      <ChangeRequestDialog open={change !== null} field={change?.field ?? null} onClose={() => setChange(null)} />
       <ReviewsDialog open={reviewsOpen} onClose={() => setReviewsOpen(false)} />
     </>
   );

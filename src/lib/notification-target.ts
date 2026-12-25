@@ -86,6 +86,17 @@ export async function openNotification(
     return;
   }
 
+  // A name or age change (9400): the member's answer opens Profile, where
+  // the card says what was decided; staff open the requests to check.
+  if (n.kind === "profile_change") {
+    void navigate({ to: "/profile" });
+    return;
+  }
+  if (n.kind === "profile_change_review") {
+    void navigate({ to: "/staff/changes" });
+    return;
+  }
+
   // Worker plans (9000): your plan or payment news, and calls from a
   // referral, open Plans; (staff) a payment to check opens Staff plans.
   // Older fee alerts land in the same places now that the fee has ended.

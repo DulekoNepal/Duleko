@@ -1,0 +1,217 @@
+/**
+ * Copy for name and age changes the Duleko team checks (9400): the locked
+ * fields on Profile > Edit, the request sheet, its "confirm it's you"
+ * step, the status card on Profile, and the staff Profile changes screen -
+ * in English and Nepali. Merged into the app's string table in i18n.tsx.
+ */
+export const changeStrings = {
+  // ---- The locked fields on Profile > Edit ------------------------------
+  changeNameLocked: [
+    "To keep profiles trustworthy, a name change is checked by the Duleko team against a legal document.",
+    "प्रोफाइल भरपर्दो रहोस् भनेर नाम परिवर्तन डुलेको टोलीले कानुनी कागजातसँग जाँच्छ।",
+  ],
+  changeAgeLocked: [
+    "A different age needs a request with a legal document. After a birthday, you can add the year yourself.",
+    "फरक उमेर राख्न कानुनी कागजातसहित अनुरोध चाहिन्छ। जन्मदिनपछि भने एक वर्ष आफैँ थप्न सक्नुहुन्छ।",
+  ],
+  changeFreeUntil: [
+    "You can still correct this yourself until {time}. After that, a change needs a request with a legal document.",
+    "{time}सम्म यो आफैँ सच्याउन सक्नुहुन्छ। त्यसपछि बदल्न कानुनी कागजातसहित अनुरोध चाहिन्छ।",
+  ],
+  changeRequestName: ["Request a name change", "नाम परिवर्तनको अनुरोध गर्नुहोस्"],
+  changeRequestAge: ["Request an age change", "उमेर परिवर्तनको अनुरोध गर्नुहोस्"],
+  changePendingName: ["Change to “{value}” is waiting for review.", "“{value}” नाममा परिवर्तन जाँचमा छ।"],
+  changePendingAge: ["Change to {value} is waiting for review.", "उमेर {value} बनाउने अनुरोध जाँचमा छ।"],
+  changeCancel: ["Cancel request", "अनुरोध रद्द गर्नुहोस्"],
+  changeCancelled: ["Request cancelled.", "अनुरोध रद्द गरियो।"],
+
+  // ---- Settings ---------------------------------------------------------
+  changeSettingsRow: ["Name and age", "नाम र उमेर"],
+  changeSettingsHint: ["Change them with a legal document", "कानुनी कागजातसहित बदल्नुहोस्"],
+
+  // ---- The request sheet ------------------------------------------------
+  changeTitleName: ["Change your name", "नाम परिवर्तन"],
+  changeTitleAge: ["Change your age", "उमेर परिवर्तन"],
+  changeStepDetails: ["Details", "विवरण"],
+  changeStepDocument: ["Document", "कागजात"],
+  changeStepConfirm: ["Confirm", "पुष्टि"],
+  changeStepOf: ["Step {n} of {total}", "चरण {n}/{total}"],
+  changeIntro: [
+    "Duleko checks every name and age change against a legal document, so the people you work with can trust your profile.",
+    "तपाईंसँग काम गर्ने मानिसले तपाईंको प्रोफाइलमा भरोसा गर्न सकून् भनेर डुलेकोले हरेक नाम र उमेर परिवर्तन कानुनी कागजातसँग जाँच्छ।",
+  ],
+  changeWhat: ["What do you want to change?", "के बदल्न चाहनुहुन्छ?"],
+  changeFieldName: ["Name", "नाम"],
+  changeFieldAge: ["Age", "उमेर"],
+  changeCurrentName: ["Current name", "अहिलेको नाम"],
+  changeCurrentAge: ["Current age", "अहिलेको उमेर"],
+  changeNewName: ["New name, exactly as on your document", "कागजातमा लेखिएजस्तै नयाँ नाम"],
+  changeNewAge: ["New age", "नयाँ उमेर"],
+  changeNotSet: ["Not given", "दिइएको छैन"],
+  changeReasonLabel: ["Reason", "कारण"],
+  changeReasonTypo: ["It was typed wrong", "गलत टाइप भएको थियो"],
+  changeReasonMarriage: ["Changed after marriage", "विवाहपछि बदलिएको"],
+  changeReasonLegal: ["Changed on my legal documents", "कानुनी कागजातमा बदलिएको"],
+  changeReasonOutOfDate: ["It is out of date", "पुरानो भइसकेको"],
+  changeReasonOther: ["Something else", "अर्को कारण"],
+  changeReasonPick: ["Choose a reason.", "कारण छान्नुहोस्।"],
+  changeNoteLabel: ["Note for the Duleko team", "डुलेको टोलीका लागि टिप्पणी"],
+  changeNoteHint: ["Only the Duleko team reads this.", "यो डुलेको टोलीले मात्र पढ्छ।"],
+  changeNoteNeeded: ["Please say why in a few words.", "कारण छोटकरीमा लेख्नुहोस्।"],
+  changeSameValue: ["That's the same as now.", "यो अहिलेकै जस्तो छ।"],
+  changeOnlyTidy: [
+    "Only spaces or capital letters differ. You can fix those yourself under Edit intro, with no request.",
+    "खाली ठाउँ वा ठूला-साना अक्षर मात्र फरक छन्। यो परिचय सम्पादनमा आफैँ सच्याउन सक्नुहुन्छ, अनुरोध चाहिँदैन।",
+  ],
+  changeNameTooShort: ["Enter your full name.", "आफ्नो पूरा नाम लेख्नुहोस्।"],
+  changeDocTitle: ["One legal document", "एउटा कानुनी कागजात"],
+  changeDocHintName: [
+    "Choose one that shows your new name. A card needs both sides; a passport, its photo page.",
+    "नयाँ नाम देखिने एउटा कागजात छान्नुहोस्। कार्डको दुवै पाटो चाहिन्छ, राहदानीको भने फोटो भएको पाना।",
+  ],
+  changeDocHintAge: [
+    "Choose one that shows your date of birth. A card needs both sides; a passport, its photo page.",
+    "जन्ममिति देखिने एउटा कागजात छान्नुहोस्। कार्डको दुवै पाटो चाहिन्छ, राहदानीको भने फोटो भएको पाना।",
+  ],
+  changeDocMissing: ["Add a photo of the document.", "कागजातको फोटो थप्नुहोस्।"],
+  changeDocBackMissing: ["Add the back of the card too.", "कार्डको पछाडिको पाटो पनि थप्नुहोस्।"],
+  changeConfirmTitle: ["Confirm it's you", "तपाईं नै हो भनी पुष्टि गर्नुहोस्"],
+  changeConfirmHint: [
+    "For your safety, confirm it's you before the request is sent.",
+    "तपाईंको सुरक्षाका लागि अनुरोध पठाउनुअघि तपाईं नै हो भनी पुष्टि गर्नुहोस्।",
+  ],
+  changeSummaryNow: ["Now", "अहिले"],
+  changeSummaryNew: ["New", "नयाँ"],
+  changeSummaryDocument: ["Document", "कागजात"],
+  changeSubmit: ["Send request", "अनुरोध पठाउनुहोस्"],
+  changeSentTitle: ["Request sent", "अनुरोध पठाइयो"],
+  changeSentBody: [
+    "The Duleko team will check your document, usually within a day, and you'll get an alert. Until then your profile stays as it is.",
+    "डुलेको टोलीले तपाईंको कागजात प्रायः एक दिनभित्र जाँच्नेछ र तपाईंलाई सूचना आउनेछ। त्यतिन्जेल प्रोफाइल अहिलेकै जस्तो रहन्छ।",
+  ],
+
+  // ---- Confirm it's you -------------------------------------------------
+  confirmWithPin: ["PIN", "पिन"],
+  confirmWithPassword: ["Password", "पासवर्ड"],
+  confirmWithEmail: ["Email code", "इमेल कोड"],
+  confirmPinLabel: ["Your PIN", "तपाईंको पिन"],
+  confirmPasswordLabel: ["Your password", "तपाईंको पासवर्ड"],
+  confirmShowPassword: ["Show password", "पासवर्ड देखाउनुहोस्"],
+  confirmHidePassword: ["Hide password", "पासवर्ड लुकाउनुहोस्"],
+  changeBirthday: ["Had a birthday? Make it {age}", "जन्मदिन भयो? {age} बनाउनुहोस्"],
+  confirmEmailSend: ["Send a code to {email}", "{email}मा कोड पठाउनुहोस्"],
+  confirmEmailSent: ["We sent a 4-digit code to {email}.", "{email}मा ४ अङ्कको कोड पठाइयो।"],
+  confirmEmailResend: ["Send again", "फेरि पठाउनुहोस्"],
+  confirmCodeLabel: ["Code from the email", "इमेलमा आएको कोड"],
+  confirmNoWay: [
+    "Your account has no PIN, password or email to confirm with. Add a mobile number and PIN in Settings first.",
+    "पुष्टि गर्न तपाईंको खातामा पिन, पासवर्ड वा इमेल छैन। पहिले सेटिङमा मोबाइल नम्बर र पिन थप्नुहोस्।",
+  ],
+  confirmPinWrong: ["Wrong PIN. {left} tries left.", "पिन मिलेन। अझै {left} पटक प्रयास गर्न सकिन्छ।"],
+  confirmPinLocked: [
+    "Too many wrong tries. Try again in {minutes} minutes.",
+    "धेरै पटक गलत भयो। {minutes} मिनेटपछि फेरि प्रयास गर्नुहोस्।",
+  ],
+  confirmPasswordWrong: ["Wrong password. {left} tries left.", "पासवर्ड मिलेन। अझै {left} पटक प्रयास गर्न सकिन्छ।"],
+  confirmPasswordLocked: [
+    "Too many wrong tries. Try again in {minutes} minutes.",
+    "धेरै पटक गलत भयो। {minutes} मिनेटपछि फेरि प्रयास गर्नुहोस्।",
+  ],
+  confirmNoPin: ["This account has no PIN.", "यो खातामा पिन छैन।"],
+  confirmNoPassword: ["This account has no password.", "यो खातामा पासवर्ड छैन।"],
+  confirmNoEmail: ["This account has no confirmed email.", "यो खातामा पुष्टि भएको इमेल छैन।"],
+
+  // ---- The card on Profile ----------------------------------------------
+  changeCardPending: ["Change waiting for review", "परिवर्तन जाँचमा छ"],
+  changeCardRejected: ["Change not approved", "परिवर्तन स्वीकृत भएन"],
+  changeCardApproved: ["Change approved", "परिवर्तन स्वीकृत भयो"],
+  changeCardSent: ["Sent {when}", "{when} पठाइएको"],
+  changeCardDecided: ["Decided {when}", "{when} निर्णय भएको"],
+  changeCardTryAgain: ["Send a new request", "नयाँ अनुरोध पठाउनुहोस्"],
+  changeRejectUnclear: ["The photo of the document was hard to read.", "कागजातको फोटो प्रस्ट पढ्न सकिएन।"],
+  changeRejectMismatchName: ["The document doesn't show the new name.", "कागजातमा नयाँ नाम देखिएन।"],
+  changeRejectMismatchAge: ["The document doesn't show the new age.", "कागजातमा नयाँ उमेर देखिएन।"],
+  changeRejectNotValid: ["That isn't a valid legal document.", "यो मान्य कानुनी कागजात होइन।"],
+  changeRejectNotAllowed: [
+    "That name can't be used on Duleko. Please use your legal name only.",
+    "यो नाम डुलेकोमा राख्न मिल्दैन। आफ्नो कानुनी नाम मात्र राख्नुहोस्।",
+  ],
+
+  // ---- Errors -----------------------------------------------------------
+  errNameChangeNeedsRequest: [
+    "Your name can't be edited here any more. Use Request a name change.",
+    "अब यहाँबाट नाम बदल्न मिल्दैन। नाम परिवर्तनको अनुरोध पठाउनुहोस्।",
+  ],
+  errAgeChangeNeedsRequest: [
+    "Your age can't be edited here any more. Use Request an age change.",
+    "अब यहाँबाट उमेर बदल्न मिल्दैन। उमेर परिवर्तनको अनुरोध पठाउनुहोस्।",
+  ],
+  errChangeConfirmFirst: [
+    "Your confirmation ran out. Please confirm it's you again.",
+    "पुष्टिको समय सकियो। फेरि पुष्टि गर्नुहोस्।",
+  ],
+  errChangePending: [
+    "A request for this is already waiting. Cancel it to send a new one.",
+    "यसका लागि एउटा अनुरोध पहिले नै जाँचमा छ। नयाँ पठाउन पहिलेको रद्द गर्नुहोस्।",
+  ],
+  errChangeTooMany: [
+    "You can send 3 change requests in 30 days. Please try again later.",
+    "३० दिनमा ३ वटा परिवर्तन अनुरोध मात्र पठाउन सकिन्छ। केही दिनपछि फेरि प्रयास गर्नुहोस्।",
+  ],
+  errChangeFile: [
+    "The photo didn't upload properly. Please add it again.",
+    "फोटो राम्रोसँग अपलोड भएन। फेरि थप्नुहोस्।",
+  ],
+  errChangeDecided: ["Someone on the team already decided this.", "टोलीका अर्को सदस्यले यसको निर्णय गरिसक्नुभयो।"],
+  errChangeOwn: [
+    "Someone else on the team must check your own request.",
+    "तपाईंको आफ्नै अनुरोध टोलीका अर्को सदस्यले जाँच्नुपर्छ।",
+  ],
+  errChangeReasonRequired: ["Write a note for the member.", "सदस्यका लागि टिप्पणी लेख्नुहोस्।"],
+
+  // ---- Staff: Profile changes -------------------------------------------
+  changesTitle: ["Profile changes", "प्रोफाइल परिवर्तन"],
+  changesSubtitle: ["Name and age changes to check", "जाँच्नुपर्ने नाम र उमेर परिवर्तन"],
+  changesViewWaiting: ["To check", "जाँच्न बाँकी"],
+  changesViewAll: ["All", "सबै"],
+  changesEmptyWaiting: ["Nothing to check right now.", "अहिले जाँच्न केही बाँकी छैन।"],
+  changesEmptyAll: ["No change requests yet.", "अहिलेसम्म कुनै परिवर्तन अनुरोध छैन।"],
+  changesHow: [
+    "Compare the new value with the document. Approve only when the document clearly shows it and belongs to this member: approving changes the profile at once.",
+    "नयाँ विवरण कागजातसँग दाँज्नुहोस्। कागजातमा प्रस्ट देखिन्छ र यही सदस्यको हो भने मात्र स्वीकृत गर्नुहोस्: स्वीकृत गर्नेबित्तिकै प्रोफाइल बदलिन्छ।",
+  ],
+  changesCountLine: ["{count} requests", "{count} अनुरोध"],
+  changesNow: ["Now", "अहिले"],
+  changesAsked: ["Asked for", "मागिएको"],
+  changesReason: ["Reason", "कारण"],
+  changesNote: ["Their note", "उहाँको टिप्पणी"],
+  changesDocument: ["Document sent", "पठाइएको कागजात"],
+  changesCheckedId: ["ID behind the badge", "ब्याजको आधार परिचयपत्र"],
+  changesConfirmedWith: ["Confirmed with {method}", "{method}ले पुष्टि गरिएको"],
+  changesVerified: ["Verified", "प्रमाणित"],
+  changesNotVerified: ["Not verified", "प्रमाणित नभएको"],
+  changesAgeNow: ["Age", "उमेर"],
+  changesFlagBefore: ["Changed {count} times before", "पहिले {count} पटक बदलिएको"],
+  changesFlagBeforeOne: ["Changed once before", "पहिले एक पटक बदलिएको"],
+  changesFlagMany: ["{count} requests in 30 days", "३० दिनमा {count} अनुरोध"],
+  changesApprove: ["Approve and change", "स्वीकृत गरेर बदल्नुहोस्"],
+  changesReject: ["Reject", "अस्वीकार गर्नुहोस्"],
+  changesRejectWhy: ["Why can't it be approved?", "किन स्वीकृत गर्न मिल्दैन?"],
+  changesRejectNote: ["Note for the member", "सदस्यका लागि टिप्पणी"],
+  changesRejectNoteHint: ["Needed for Other. The member reads it.", "अन्यका लागि आवश्यक। सदस्यले पढ्नुहुन्छ।"],
+  changesRejectSend: ["Reject request", "अनुरोध अस्वीकार गर्नुहोस्"],
+  changesReasonUnclear: ["Hard to read", "पढ्न नसकिने"],
+  changesReasonMismatch: ["Doesn't match", "मेल नखाने"],
+  changesReasonNotValid: ["Not a valid document", "मान्य कागजात होइन"],
+  changesReasonNotAllowed: ["Name not allowed", "नाम मान्य छैन"],
+  changesReasonOther: ["Other", "अन्य"],
+  changesStatusPending: ["To check", "जाँच्न बाँकी"],
+  changesStatusApproved: ["Approved", "स्वीकृत"],
+  changesStatusRejected: ["Rejected", "अस्वीकृत"],
+  changesStatusCancelled: ["Cancelled", "रद्द"],
+  changesApproved: ["Approved. The profile now shows the new value.", "स्वीकृत भयो। अब प्रोफाइलमा नयाँ विवरण देखिन्छ।"],
+  changesRejected: ["Rejected. The member has been told why.", "अस्वीकृत भयो। सदस्यलाई कारण पठाइयो।"],
+  staffToolChangesHint: ["Name and age changes members asked for", "सदस्यले मागेका नाम र उमेर परिवर्तन"],
+  staffQueueChanges: ["Profile changes", "प्रोफाइल परिवर्तन"],
+  staffQueueChangesHint: ["Names and ages to check", "जाँच्नुपर्ने नाम र उमेर"],
+} as const;

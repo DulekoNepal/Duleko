@@ -69,8 +69,8 @@ All three live in `supabase/functions/<name>/index.ts` (Deno). `SUPABASE_URL` an
 
 ### account-auth
 
-Email codes and 4-digit PINs (migration `8100`), and forgotten-PIN resets (`8800`). Called by
-`src/lib/account-auth.ts`.
+Email codes and 4-digit PINs (migration `8100`), forgotten-PIN resets (`8800`), and confirming
+it's you before a name or age change request (`9400`). Called by `src/lib/account-auth.ts`.
 
 | | |
 |---|---|
@@ -78,7 +78,7 @@ Email codes and 4-digit PINs (migration `8100`), and forgotten-PIN resets (`8800
 | Secrets | `PIN_PEPPER` (≥ 32 chars; **never change it**), `BREVO_API_KEY`, `NOTIFY_EMAIL_FROM` |
 | Request | `POST { "action": "<name>", ...fields }` |
 | Response | Always **200**: the result, or `{ "error": "<code>", ... }` for the app to word. Only a broken request or a crash is non-200 |
-| Tables | `auth_email_codes`, `account_pins`, `pin_reset_requests`, the private `kyc` bucket (ID photos under `pin-reset/`), plus `auth.users` through the admin API |
+| Tables | `auth_email_codes`, `account_pins`, `pin_reset_requests`, `identity_checks`, the private `kyc` bucket (ID photos under `pin-reset/`), plus `auth.users` through the admin API |
 
 **Actions**
 
@@ -96,6 +96,8 @@ Email codes and 4-digit PINs (migration `8100`), and forgotten-PIN resets (`8800
 | `pin_reset_request` | no | `{ phone, full_name, area, skill, coworker?, id_photo?, lang }` | `{ request_id, key }` | Phone-only accounts ask the team. `id_photo` is a `data:image/...;base64` URL (≤ 3 MB), required when `needs_id`. Replaces the account's last open request; alerts the owner and staff |
 | `pin_reset_status` | no | `{ request_id, key }` | `{ status, ready_at, reject_reason, phone }` | `status`: `pending`, `waiting` (approved, inside the wait), `ready`, `rejected`, `cancelled`, `used`, `expired` |
 | `pin_reset_finish` | no | `{ request_id, key, pin }` | `{ token_hash }` or `{ phone, password }` | Only when `ready`. Uses the key up, saves the PIN, clears any lock, tells the owner, signs in |
+| `identity_code_send` | yes | `{ lang }` | `{}` | Mails a `confirm` code to the signed-in person's confirmed email, for accounts with no PIN or password (`no_email` otherwise). Same limits as other codes |
+| `identity_confirm` | yes | `{ method: "pin" \| "password" \| "email_code", pin?, password?, code? }` | `{ ok: true }` | Marks `identity_checks.confirmed_at`; `request_profile_change` needs one from the last 10 minutes and uses it up. PINs use the sign-in lockout; wrong passwords and old 6-digit PINs count in `identity_checks` with the same steps |
 
 **Errors**
 
@@ -118,6 +120,8 @@ Email codes and 4-digit PINs (migration `8100`), and forgotten-PIN resets (`8800
 | `reset_too_many` | 3 requests for this number today | |
 | `reset_key` | Unknown request or wrong key | |
 | `reset_not_ready` | Not approved yet, still waiting, or used up | `status` |
+| `password_wrong`, `password_locked` | Wrong password when confirming it's you / locked after wrong tries | `left` / `minutes` |
+| `no_password`, `no_email` | No password on this account / no confirmed email to send a code to | |
 
 **Limits:** 5 tries per code; 10 wrong codes a day per email; 5 sends an hour per email; 60
 sends an hour overall. PIN lock: 5 wrong → 15 min, 10 → 1 h, 15+ → 1 day. PIN resets: 3 team
@@ -179,7 +183,7 @@ Generated from the migrations: the latest signature, return shape, who may call 
 migration that defined it, and the exact place in the app that calls it.
 
 <!-- GEN:rpcs -->
-56 functions are called by the app or the Android background job.
+62 functions are called by the app or the Android background job.
 
 #### `activity_item`
 
@@ -292,6 +296,21 @@ returns void
 | Defined in | 8800 (latest `8800`) |
 | Called from | `src/lib/queries.ts` → `cancelMyPinReset` |
 
+#### `cancel_profile_change`
+
+```sql
+cancel_profile_change(p_id uuid)
+returns void
+```
+
+| | |
+|---|---|
+| Who can call | signed in |
+| Runs as | owner (security definer); checks the caller itself |
+| Defined in | 9400 (latest `9400`) |
+| Called from | `src/lib/profile-changes.ts` → `cancelProfileChange` |
+| Notes from the SQL | The member takes back a request nobody has decided yet. |
+
 #### `choose_job_offer`
 
 ```sql
@@ -370,6 +389,20 @@ returns integer
 | Called from | `src/lib/queries.ts` → `countPinResetsWaiting` |
 | Notes from the SQL | How many wait for staff - the count on Profile > Staff. |
 
+#### `count_profile_changes_waiting`
+
+```sql
+count_profile_changes_waiting()
+returns integer
+```
+
+| | |
+|---|---|
+| Who can call | signed in |
+| Runs as | owner (security definer); checks the caller itself |
+| Defined in | 9400 (latest `9400`) |
+| Called from | `src/dev-harness.ts`<br>`src/lib/profile-changes.ts` → `countProfileChangesWaiting` |
+
 #### `decide_pin_reset`
 
 ```sql
@@ -386,6 +419,24 @@ returns void
 | Defined in | 8800 (latest `8800`) |
 | Called from | `src/lib/queries.ts` → `decidePinReset` |
 | Notes from the SQL | decide_pin_reset: staff approve or reject |
+
+#### `decide_profile_change`
+
+```sql
+decide_profile_change(p_id uuid,
+    p_approve boolean,
+    p_reason text default null,
+    p_note text default null)
+returns void
+```
+
+| | |
+|---|---|
+| Who can call | signed in |
+| Runs as | owner (security definer); checks the caller itself |
+| Defined in | 9400 (latest `9400`) |
+| Called from | `src/lib/profile-changes.ts` → `decideProfileChange` |
+| Notes from the SQL | decide_profile_change: staff approve (the profile changes now) or reject with a reason. 'other' needs a note, which the member reads. |
 
 #### `delete_my_account`
 
@@ -578,6 +629,21 @@ returns jsonb
 | Called from | `src/lib/queries.ts` → `getMyReferral` |
 | Notes from the SQL | Member: my code, how many joined with it, who invited me |
 
+#### `my_sign_in_methods`
+
+```sql
+my_sign_in_methods()
+returns jsonb
+```
+
+| | |
+|---|---|
+| Who can call | signed in |
+| Runs as | owner (security definer); checks the caller itself |
+| Defined in | 9400 (latest `9400`) |
+| Called from | `src/dev-harness.ts`<br>`src/lib/profile-changes.ts` → `getMySignInMethods` |
+| Notes from the SQL | Which ways this account can confirm it's them pin_length: 4, or 6 for an older phone PIN, or null. password: an email account with a password (Google and phone-only accounts have none they know). email_hint: a confirmed email a code can go to, half hidden. |
+
 #### `phone_account_exists`
 
 ```sql
@@ -695,6 +761,27 @@ returns void
 | Runs as | owner (security definer); checks the caller itself |
 | Defined in | 6900 (latest `6900`) |
 | Called from | `src/lib/queries.ts` → `removeCallDeal` |
+
+#### `request_profile_change`
+
+```sql
+request_profile_change(p_field text,
+    p_value text,
+    p_reason text,
+    p_note text,
+    p_doc_type text,
+    p_front text,
+    p_back text default null)
+returns uuid
+```
+
+| | |
+|---|---|
+| Who can call | signed in |
+| Runs as | owner (security definer); checks the caller itself |
+| Defined in | 9400 (latest `9400`) |
+| Called from | `src/dev-harness.ts`<br>`src/lib/profile-changes.ts` → `sendProfileChange` |
+| Notes from the SQL | request_profile_change: send a request p_field 'full_name' or 'age'. The photos are uploaded to the 'kyc' bucket first, in the member's own folder. Needs an identity check from the last 10 minutes, and uses it up. |
 
 #### `respond_call_deal`
 
@@ -970,6 +1057,23 @@ returns jsonb
 | Called from | `src/lib/queries.ts` → `listStaffSubscriptions` |
 | Notes from the SQL | Subscriptions: everyone who took a plan Every worker_plans row, newest start first: the member, the plan, when it started and ends (or ended early), how it came about (a confirmed payment, or staff), who approved it - the admin who confirmed the payment, or who set it - and the payment's amount. Staff group them by plan, and by now / ended, on Staff plans. |
 
+#### `staff_profile_changes`
+
+```sql
+staff_profile_changes(p_view text default 'waiting',
+    p_limit integer default 20,
+    p_offset integer default 0)
+returns 
+```
+
+| | |
+|---|---|
+| Who can call | signed in |
+| Runs as | the caller, under RLS |
+| Defined in | 9400 (latest `9400`) |
+| Called from | `src/dev-harness.ts`<br>`src/lib/profile-changes.ts` → `listStaffProfileChanges` |
+| Notes from the SQL | staff_profile_changes: the Profile changes screen p_view 'waiting' (oldest first) or 'all' (newest first). Each row has the member as they are now, and the ID their badge came from, if any, to hold next to the new document. |
+
 #### `staff_set_plan`
 
 ```sql
@@ -1100,6 +1204,7 @@ leaks, but a new function that reads other people's data must be revoked or chec
 <!-- GEN:internal -->
 | Function | Arguments → returns | Who | Latest | Notes from the SQL |
 |---|---|---|---|---|
+| `account_password_matches` | `(p_user uuid, p_password text)` → `boolean` | service_role | 9400 | For the edge function only: does this password open this email account? |
 | `activity_numbers` | `(since timestamptz)` → `jsonb` | server only | 7800 | The numbers since a moment (null = all time). Internal. |
 | `activity_person` | `(p_id uuid)` → `jsonb` | server only | 7500 | A person, as the staff pages show them. Internal. |
 | `alert_key_hash` | `(p_key text)` → `text` | open by default | 5300 |  |
@@ -1168,6 +1273,7 @@ leaks, but a new function that reads other people's data must be revoked or chec
 | `plan_window_start` | `(p uuid)` → `timestamptz` | server only | 9000 | Where this person's plan year began: a paid plan's start; on Free the last 12 months, but not before plans began or a paid plan ended. |
 | `plans_started_at` | `()` → `timestamptz` | open by default | 9000 |  |
 | `post_call_deal_review` | `(deal public.call_deals)` → `void` | server only | 6800 | A deal that counts posts its waiting rating as a review (once). |
+| `profile_change_reject_text` | `(p_code text, p_field text, p_lang text)` → `text` | open by default | 9400 | Reasons, in words, for the alerts |
 | `public_point` | `(target uuid)` → `table (lat double precision, lng double precision, exact bo…` | server only | 6100 | 2 + 3 + 4. Where a person shows to others: a shop at its spot, anyone else in their ~1 km square. No age limit: the point is a chosen place. |
 | `record_post_moderation` | `(post public.job_posts, p_action text, p_reason text, p_after jsonb, p_link boolean)` → `void` | server only | 7400 | 7200's alert, now naming the right kind of post. |
 | `referral_bonus_calls` | `()` → `integer` | open by default | 9000 |  |

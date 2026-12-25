@@ -93,7 +93,7 @@ Table rules: `constraint profiles_call_permission_check check (call_permission i
 
 Policies: `profiles_insert_own` (insert, authenticated) · `profiles_update_own` (update, authenticated) · `profiles_delete_own` (delete, authenticated) · `profiles_read` (select, authenticated, anon)
 
-Triggers: `trg_profiles_touch` before update → `touch_updated_at()` · `trg_profiles_welcome` after insert → `welcome_new_profile()` · `trg_profiles_slug_guard` before update → `guard_profile_slug()` · `trg_profiles_marketing_sync` after insert → `enqueue_marketing_contact_sync()` · `trg_profiles_member_no` before insert → `assign_member_no()` · `trg_profiles_member_no_guard` before update → `guard_member_no()` · `trg_profiles_location_private` before insert or update of lat, lng, location_shared_at → `profiles_keep_location_private()` · `trg_profiles_lock_verified_identity` before update of full_name, age → `lock_verified_identity()` · `trg_profiles_referral_code` before insert → `assign_referral_code()` · `trg_profiles_referral_code_guard` before update → `guard_referral_code()` · `profiles_text_rules` before insert or update of full_name, about, bio, education → `enforce_text_rules()` · `trg_profiles_cover_guard` before insert or update of cover_url → `guard_cover_url()`
+Triggers: `trg_profiles_touch` before update → `touch_updated_at()` · `trg_profiles_welcome` after insert → `welcome_new_profile()` · `trg_profiles_slug_guard` before update → `guard_profile_slug()` · `trg_profiles_marketing_sync` after insert → `enqueue_marketing_contact_sync()` · `trg_profiles_member_no` before insert → `assign_member_no()` · `trg_profiles_member_no_guard` before update → `guard_member_no()` · `trg_profiles_location_private` before insert or update of lat, lng, location_shared_at → `profiles_keep_location_private()` · `trg_profiles_referral_code` before insert → `assign_referral_code()` · `trg_profiles_referral_code_guard` before update → `guard_referral_code()` · `profiles_text_rules` before insert or update of full_name, about, bio, education → `enforce_text_rules()` · `trg_profiles_cover_guard` before insert or update of cover_url → `guard_cover_url()` · `trg_profiles_guard_identity` before update of full_name, age → `guard_identity_fields()`
 
 #### `profile_contacts`
 
@@ -261,7 +261,7 @@ Created in `8100` · RLS on · 0 policies
 | `day_start` | timestamptz not null default now() | 8100 |
 | `day_failed` | int not null default 0 | 8100 |
 
-Table rules: `constraint auth_email_codes_purpose_check check (purpose in ('signup', 'reset', 'pin_reset'))`
+Table rules: `constraint auth_email_codes_purpose_check check (purpose in ('signup', 'reset', 'pin_reset', 'confirm'))`
 
 ### Work
 
@@ -612,7 +612,7 @@ Created in `2500` · RLS on · 0 policies
 
 Table rules: `constraint notification_deliveries_status_check check (status in ('pending','sending','sent','failed','skipped'))`
 
-Triggers: `trg_notification_deliveries_notice` before insert → `decorate_notice_delivery()` · `trg_notification_deliveries_email_limit` before insert → `apply_email_daily_limit()` · `trg_notification_deliveries_job` before insert → `decorate_job_delivery()` · `trg_notification_deliveries_kyc` before insert → `decorate_kyc_delivery()` · `trg_notification_deliveries_profile` before insert → `decorate_profile_delivery()` · `trg_notification_deliveries_moderation` before insert → `decorate_moderation_delivery()` · `trg_notification_deliveries_deal_dispute` before insert → `decorate_deal_dispute_delivery()` · `trg_notification_deliveries_a_investor` before insert → `decorate_investor_delivery()` · `trg_notification_deliveries_pin_reset` before insert → `decorate_pin_reset_delivery()` · `trg_notification_deliveries_plan` before insert → `decorate_plan_delivery()`
+Triggers: `trg_notification_deliveries_notice` before insert → `decorate_notice_delivery()` · `trg_notification_deliveries_email_limit` before insert → `apply_email_daily_limit()` · `trg_notification_deliveries_job` before insert → `decorate_job_delivery()` · `trg_notification_deliveries_kyc` before insert → `decorate_kyc_delivery()` · `trg_notification_deliveries_profile` before insert → `decorate_profile_delivery()` · `trg_notification_deliveries_moderation` before insert → `decorate_moderation_delivery()` · `trg_notification_deliveries_deal_dispute` before insert → `decorate_deal_dispute_delivery()` · `trg_notification_deliveries_a_investor` before insert → `decorate_investor_delivery()` · `trg_notification_deliveries_pin_reset` before insert → `decorate_pin_reset_delivery()` · `trg_notification_deliveries_plan` before insert → `decorate_plan_delivery()` · `trg_notification_deliveries_profile_change` before insert → `decorate_profile_change_delivery()`
 
 #### `notification_prefs`
 
@@ -1003,6 +1003,46 @@ Table rules: `constraint worker_plans_dates check (ends_at >= starts_at)`
 
 Policies: `worker_plans_read` (select, authenticated)
 
+#### `profile_change_requests`
+
+Created in `9400` · RLS on · 1 policies
+
+| Column | Type and rules | Added in |
+|---|---|---|
+| `id` | uuid primary key default gen_random_uuid() | 9400 |
+| `profile_id` | uuid not null references public.profiles (id) on delete cascade | 9400 |
+| `field` | text not null check (field in ('full_name', 'age')) | 9400 |
+| `old_value` | text | 9400 |
+| `new_value` | text not null check (char_length(new_value) between 1 and 80) | 9400 |
+| `reason` | text not null check (reason in ('typo', 'marriage', 'legal_change', 'out_of_date', 'other')) | 9400 |
+| `note` | text check (note is null or char_length(note) <= 300) | 9400 |
+| `doc_type` | text not null check (doc_type in ('citizenship', 'national_id', 'driving_license', 'passport')) | 9400 |
+| `front_path` | text not null | 9400 |
+| `back_path` | text | 9400 |
+| `confirmed_with` | text not null check (confirmed_with in ('pin', 'password', 'email_code')) | 9400 |
+| `status` | text not null default 'pending' check (status in ('pending', 'approved', 'rejected', 'cancelled')) | 9400 |
+| `created_at` | timestamptz not null default now() | 9400 |
+| `decided_by` | uuid references public.profiles (id) on delete set null | 9400 |
+| `decided_at` | timestamptz | 9400 |
+| `reject_reason` | text check (reject_reason in ('unclear', 'mismatch', 'not_valid', 'not_allowed', 'other')) | 9400 |
+| `reject_note` | text check (reject_note is null or char_length(reject_note) <= 300) | 9400 |
+| `cancelled_at` | timestamptz | 9400 |
+
+Policies: `profile_change_requests_read` (select, authenticated)
+
+#### `identity_checks`
+
+Created in `9400` · RLS on · 0 policies
+
+| Column | Type and rules | Added in |
+|---|---|---|
+| `user_id` | uuid primary key references auth.users (id) on delete cascade | 9400 |
+| `confirmed_at` | timestamptz | 9400 |
+| `method` | text check (method in ('pin', 'password', 'email_code')) | 9400 |
+| `failed_count` | integer not null default 0 | 9400 |
+| `locked_until` | timestamptz | 9400 |
+| `updated_at` | timestamptz not null default now() | 9400 |
+
 <!-- /GEN:tables -->
 
 ---
@@ -1151,6 +1191,7 @@ add its text and target in `src/lib/i18n*.ts` and `src/lib/notification-target.t
 | `trg_notification_deliveries_pin_reset` | `notification_deliveries` | before insert | `decorate_pin_reset_delivery()` | 8800 |
 | `trg_notification_deliveries_plan` | `notification_deliveries` | before insert | `decorate_plan_delivery()` | 9000 |
 | `trg_notification_deliveries_profile` | `notification_deliveries` | before insert | `decorate_profile_delivery()` | 6400 |
+| `trg_notification_deliveries_profile_change` | `notification_deliveries` | before insert | `decorate_profile_change_delivery()` | 9400 |
 | `trg_notification_prefs_touch` | `notification_prefs` | before update | `touch_updated_at()` | 0100 |
 | `trg_notifications_deliver` | `notifications` | after insert | `enqueue_notification_delivery()` | 2500 |
 | `trg_payment_methods_after_delete` | `payment_methods` | after delete | `payment_methods_after_delete()` | 5600 |
@@ -1163,8 +1204,8 @@ add its text and target in `src/lib/i18n*.ts` and `src/lib/notification-target.t
 | `trg_notify_on_verification` | `profile_verifications` | after insert | `notify_on_verification()` | 7000 |
 | `profiles_text_rules` | `profiles` | before insert or update of full_name, about, bio, education | `enforce_text_rules()` | 8200 |
 | `trg_profiles_cover_guard` | `profiles` | before insert or update of cover_url | `guard_cover_url()` | 8300 |
+| `trg_profiles_guard_identity` | `profiles` | before update of full_name, age | `guard_identity_fields()` | 9400 |
 | `trg_profiles_location_private` | `profiles` | before insert or update of lat, lng, location_shared_at | `profiles_keep_location_private()` | 6100 |
-| `trg_profiles_lock_verified_identity` | `profiles` | before update of full_name, age | `lock_verified_identity()` | 6600 |
 | `trg_profiles_marketing_sync` | `profiles` | after insert | `enqueue_marketing_contact_sync()` | 3400 |
 | `trg_profiles_member_no` | `profiles` | before insert | `assign_member_no()` | 4900 |
 | `trg_profiles_member_no_guard` | `profiles` | before update | `guard_member_no()` | 4900 |

@@ -291,7 +291,11 @@ export interface AppNotification {
     /** To the owner: someone asked to reset your PIN, it was approved, or it was changed (8800). */
     | "pin_reset"
     /** To staff: a forgotten-PIN request to check (8800). */
-    | "pin_reset_review";
+    | "pin_reset_review"
+    /** To a member: staff approved or rejected their name or age change (9400). */
+    | "profile_change"
+    /** To staff: a name or age change to check (9400). */
+    | "profile_change_review";
   title_en: string;
   title_ne: string;
   body_en: string | null;

@@ -103,7 +103,7 @@ hands that back to the app, and the app swaps the one-time code for a session (P
 `src/lib/saved-login.ts`, `supabase/functions/account-auth`, `src/routes/PinResetsScreen.tsx`.
 **Data/API:** `auth_email_codes`, `account_pins`, `phone_account_exists`, `phone_pin_length`,
 `my_pin`, `pin_reset_requests`, `staff_pin_resets`, `decide_pin_reset`, `my_pin_resets`,
-`cancel_pin_reset`, edge function `account-auth` (12 actions, see [API](04-api.md#account-auth)).
+`cancel_pin_reset`, edge function `account-auth` (14 actions, see [API](04-api.md#account-auth)).
 **Built in:** `1200`, `6000`, `8100`, `8800`.
 
 ---
@@ -136,10 +136,40 @@ membership number, verification, online dot, and emergency contacts.
 
 - One profile per auth user; deleting the user cascades through everything.
 - Name 2–80 characters, about ≤ 600, bio ≤ 100. No phone numbers or emojis (`8200`).
-- Once an ID is approved, **name and age are locked** (`NAME_LOCKED_VERIFIED`,
-  `AGE_LOCKED_VERIFIED`). Tidying spaces and capitals is still allowed. An empty age can be
-  filled in once. To change a locked detail, staff remove the badge, the member edits, and sends
-  their ID again.
+- **Name and age change only through a request** (`9400`), checked by staff against a legal
+  document. The member can still change them freely in three cases:
+  - in the profile's first 24 hours, unless an ID check has already passed (onboarding retries);
+  - to tidy spaces and capital letters;
+  - to fill an empty age, or to add one year to it (a birthday button in the details editor).
+
+  Anything else is refused by a trigger (`NAME_CHANGE_NEEDS_REQUEST`, `AGE_CHANGE_NEEDS_REQUEST`;
+  `NAME_LOCKED_VERIFIED`, `AGE_LOCKED_VERIFIED` once an ID is approved, so older app builds keep
+  their wording).
+- **Changing your name or age.** The editors show "Request a name change", and Settings has a
+  **Name and age** row. The request sheet has three steps:
+  1. **Details:** the new value, exactly as on the document, a reason (typed wrong, changed after
+     marriage, changed on my legal documents, out of date, or something else, which needs a
+     note) and an optional note for the team.
+  2. **Document:** one legal document (national ID card, citizenship certificate, driving
+     licence or passport), front and back, or a passport's photo page. The photos go to the
+     private `kyc` bucket.
+  3. **Confirm it's you:** the PIN, else the password, else a 4-digit code sent to the
+     confirmed email (Google accounts with neither). Wrong PINs count towards the same lockout
+     as sign-in.
+
+  One waiting request per field, at most 3 requests in 30 days (cancelled ones don't count). The
+  member can cancel a waiting request. The profile's Overview shows a card while a request
+  waits, and for 7 days after the decision: approved, or turned down with the reason and "Send a
+  new request". Every decision is also an alert (`profile_change`).
+- **Staff decide** at `/staff/changes`. Each request shows:
+  - the old and new values, the reason and the note;
+  - the document photos beside the ID from the member's last approved check;
+  - when the member joined, whether they are verified, and how they confirmed;
+  - earlier changes and requests in the last 30 days.
+
+  **Approve and change** writes the new value at once. **Reject** needs a reason (unclear photo,
+  doesn't match, not a valid document, not allowed, or other with a note). Staff can't decide
+  their own request. An approved change keeps the verified badge.
 - Shared profile links use an opaque `public_slug`, never the database id (`3000`).
 - A profile's phone number lives in `profile_contacts`, never on `profiles`.
 
@@ -147,7 +177,14 @@ membership number, verification, online dot, and emergency contacts.
 staff), `/worker/$workerId` (anyone's), `/worker/$workerId/skills` and `/skills` (skills and what
 Duleko has checked). Photos open full screen on tap. One ⋯ menu holds edit, share and the rest.
 
-**Built in:** `0000`, `1700`–`1900`, `3000`, `6600`.
+**Code:** `src/lib/profile-changes.ts`, `src/components/duleko/profile/ChangeRequestDialog.tsx`,
+`ChangeStatusCard.tsx`, `src/routes/ProfileChangesScreen.tsx`.
+**Data/API:** `profile_change_requests`, `identity_checks`, `request_profile_change`,
+`cancel_profile_change`, `my_sign_in_methods`, `staff_profile_changes`,
+`count_profile_changes_waiting`, `decide_profile_change`; `account-auth` actions
+`identity_code_send` and `identity_confirm`.
+**Alerts:** `profile_change_review` (to staff), `profile_change` (to the member).
+**Built in:** `0000`, `1700`–`1900`, `3000`, `6600`, `9400`.
 
 ---
 
@@ -591,6 +628,7 @@ Staff are rows in `staff_roles`. All three tiers (`moderator`, `admin`, `technic
 | `/staff/verify` | ID and certificate checks | all |
 | `/staff/activity` and its detail pages | Numbers, the rows behind each, every record in full | all |
 | `/staff/deals` | Disputed / waiting / settled / all call deals, paged 20 at a time | all |
+| `/staff/changes` | Name and age change requests: approve and change, or reject with a reason | all |
 | `/staff/plans` | Plan payments to check, who is on a paid plan, change a member's plan | admin to confirm or change |
 | `/staff/investors` | Investor messages; mark replied | all |
 | `/moderation` | Reports; suspend and unsuspend members | admin for suspensions |
@@ -600,7 +638,7 @@ Staff are rows in `staff_roles`. All three tiers (`moderator`, `admin`, `technic
 | `set_public_stats` | Show or hide numbers on the website | admin |
 
 Suspended members are stopped by `is_profile_suspended()` checks (`ACCOUNT_SUSPENDED`).
-**Built in:** `3500`, `5000`, `5600`, `6300`, `6900`, `7200`–`7500`, `7800`, `8400`, `8500`.
+**Built in:** `3500`, `5000`, `5600`, `6300`, `6900`, `7200`–`7500`, `7800`, `8400`, `8500`, `9400`.
 
 ---
 

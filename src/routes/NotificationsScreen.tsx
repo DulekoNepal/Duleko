@@ -26,6 +26,7 @@ import {
   TrendingUp,
   KeyRound,
   UserCheck,
+  UserPen,
   UserPlus,
   XCircle,
   type LucideIcon,
@@ -93,6 +94,8 @@ const KIND_ICON: Record<string, { icon: LucideIcon; tone: IconTone }> = {
   investor_interest: { icon: TrendingUp, tone: "green" },
   pin_reset: { icon: KeyRound, tone: "amber" },
   pin_reset_review: { icon: KeyRound, tone: "amber" },
+  profile_change: { icon: UserPen, tone: "brand" },
+  profile_change_review: { icon: UserPen, tone: "amber" },
 };
 
 export function NotificationsScreen() {

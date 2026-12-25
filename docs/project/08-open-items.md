@@ -16,14 +16,15 @@ Ordered by urgency.
 | 1 | **Duleko's official QR for plans** | Worker plans are live (`9000`, 20 Dec 2026), but the pay dialog only offers Duleko accounts with a QR; without one it says "available soon" | An admin adds the QR to Duleko's account (Staff plans → Duleko's accounts). Run `9100` for the clearer "your plan is on" alert, then `9200` (staff payment details and Subscriptions) before pushing the staff screen that uses it. Send and confirm one test payment; post a notice that the fee has ended |
 | 2 | 4-digit PIN sign-in not confirmed live | Email sign-up passed a live test on 28 Oct; a 4-digit PIN sign-in hadn't been tested then | Sign up and sign in with a number + PIN on duleko.com and in the 1.6 app; also add a number + PIN to an email account |
 | 3 | **Ship Forgot PIN (`8800`)** | Built and checked on a test page on 4 Nov, not yet live: without the migration and redeploy, Forgot PIN fails | Run `8800` in the SQL editor, then `supabase functions deploy account-auth --no-verify-jwt`, then push. Test both ways live (an email account and a phone-only one); release 1.7 for the app |
-| 4 | `send-notifications` redeploy for `8500` | Without it investor emails arrive with no Reply-To | Redeploy once if not done since 30 Oct |
-| 5 | Referral farming | No phone check, so fake accounts can earn free jobs | Watch `referrals`; if abused, cap rewards or reward only after the new member's first completed job |
-| 6 | Root `README.md` partly out of date | "At a glance" counts, 6-digit PIN text, the migration list stops at `6400`, the Android badge says 1.2 | Refresh it and point to `docs/project/` for the full lists |
-| 7 | Old cover files | The `covers` bucket still holds uploads nobody sees | Empty it from Storage |
-| 8 | `blocked_users` | Unused since friends replaced blocking (`0800`) | Drop it in a future migration |
-| 9 | Website numbers off | `public_stats_visible` starts off | `set_public_stats(true)` once the numbers look good |
-| 10 | SMS off | Each text costs money | Decide later; the code and settings are ready |
-| 11 | Test account in `auth.users` | A sign-up test account from 28 Oct is still there | Delete it when no longer needed |
+| 4 | **Ship name and age change requests (`9400`)** | Built on 25 Dec 2026, not yet live: the profile asks for a request, but without the migration the sheet fails, and without the redeploy "Confirm it's you" fails | Run `9400` in the SQL editor, then `supabase functions deploy account-auth --no-verify-jwt`, then push. Test live: send a name change, approve it at `/staff/changes`; send another and reject it. The Android app gets it with 1.9 |
+| 5 | `send-notifications` redeploy for `8500` | Without it investor emails arrive with no Reply-To | Redeploy once if not done since 30 Oct |
+| 6 | Referral farming | No phone check, so fake accounts can earn free jobs | Watch `referrals`; if abused, cap rewards or reward only after the new member's first completed job |
+| 7 | Root `README.md` partly out of date | "At a glance" counts, 6-digit PIN text, the migration list stops at `6400`, the Android badge says 1.2 | Refresh it and point to `docs/project/` for the full lists |
+| 8 | Old cover files | The `covers` bucket still holds uploads nobody sees | Empty it from Storage |
+| 9 | `blocked_users` | Unused since friends replaced blocking (`0800`) | Drop it in a future migration |
+| 10 | Website numbers off | `public_stats_visible` starts off | `set_public_stats(true)` once the numbers look good |
+| 11 | SMS off | Each text costs money | Decide later; the code and settings are ready |
+| 12 | Test account in `auth.users` | A sign-up test account from 28 Oct is still there | Delete it when no longer needed |
 
 ---
 

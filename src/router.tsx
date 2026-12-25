@@ -284,6 +284,16 @@ const staffPinsRoute = createRoute({
   component: lazyRouteComponent(() => import("@/routes/PinResetsScreen"), "PinResetsScreen"),
 });
 
+// Staff: name and age changes members asked for, to approve or reject (9400).
+const staffChangesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/staff/changes",
+  validateSearch: (search: Record<string, unknown>): { view?: "all" } => ({
+    view: search.view === "all" ? "all" : undefined,
+  }),
+  component: lazyRouteComponent(() => import("@/routes/ProfileChangesScreen"), "ProfileChangesScreen"),
+});
+
 // Get verified: two buttons - ID check (KYC) and Duleko certification.
 // ?step= opens one of them.
 export type VerifyStep = "id" | "certificates";
@@ -443,6 +453,7 @@ const routeTree = rootRoute.addChildren([
   staffDealsRoute,
   staffInvestorsRoute,
   staffPinsRoute,
+  staffChangesRoute,
   verifyRoute,
   skillsRoute,
   staffVerifyRoute,

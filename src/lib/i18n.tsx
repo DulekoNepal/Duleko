@@ -13,6 +13,7 @@ import { referralStrings } from "./i18n-referral";
 import { investStrings } from "./i18n-invest";
 import { communityStrings } from "./i18n-community";
 import { planStrings } from "./i18n-plans";
+import { changeStrings } from "./i18n-changes";
 import { setActiveCalendar, storeCalendar, storedCalendar, type CalendarChoice } from "./bs-calendar";
 
 /**
@@ -1440,6 +1441,9 @@ const strings = {
 
   // ---- the investor form and Investors screen (see i18n-invest.ts) -----
   ...investStrings,
+
+  // ---- name and age changes the team checks (see i18n-changes.ts) ------
+  ...changeStrings,
 } as const;
 
 export type StringKey = keyof typeof strings;

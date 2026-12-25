@@ -23,6 +23,15 @@
 //   pin_reset_status       { request_id, key }    -> { status, ready_at, reject_reason }
 //   pin_reset_finish       { request_id, key, pin } -> { token_hash } | { phone, password }
 //
+// "It's really me" before a name or age change (migration 9400):
+//
+//   identity_code_send  { lang }                (signed in) -> { ok }
+//   identity_confirm    { method: "pin", pin } | { method: "password", password }
+//                       | { method: "email_code", code }   (signed in) -> { ok }
+//
+// A check that passes is written to identity_checks; the app then has 10
+// minutes to send one request with it (request_profile_change).
+//
 // An account with a confirmed email resets by a code sent there; any
 // other asks the team, who approve it on /staff/pins. Either way the app
 // is handed a one-time key, and only that key can choose the new PIN.
@@ -184,6 +193,7 @@ const EMAIL_COPY = {
     signup: "Enter this code in Duleko to finish creating your account.",
     reset: "Enter this code in Duleko to choose a new password.",
     pin_reset: "Enter this code in Duleko to choose a new PIN.",
+    confirm: "Enter this code in Duleko to confirm it's you. Never share it with anyone, not even Duleko staff.",
     expiry: `It works for ${CODE_TTL_MINUTES} minutes. If you didn't ask for it, you can ignore this email.`,
   },
   ne: {
@@ -191,13 +201,14 @@ const EMAIL_COPY = {
     signup: "खाता बनाउने काम पूरा गर्न डुलेकोमा यो कोड हाल्नुहोस्।",
     reset: "नयाँ पासवर्ड राख्न डुलेकोमा यो कोड हाल्नुहोस्।",
     pin_reset: "नयाँ पिन राख्न डुलेकोमा यो कोड हाल्नुहोस्।",
+    confirm: "तपाईं नै हो भनी पुष्टि गर्न डुलेकोमा यो कोड हाल्नुहोस्। यो कोड कसैलाई नदिनुहोस्, डुलेकोको टोलीलाई पनि।",
     expiry: `यो कोड ${CODE_TTL_MINUTES} मिनेटसम्म मात्र चल्छ। तपाईंले नमाग्नुभएको हो भने यो इमेल बेवास्ता गर्नुहोस्।`,
   },
 } as const;
 
 class EmailLimitReached extends Error {}
 
-type CodePurpose = "signup" | "reset" | "pin_reset";
+type CodePurpose = "signup" | "reset" | "pin_reset" | "confirm";
 
 async function sendCodeEmail(to: string, code: string, purpose: CodePurpose, lang: "en" | "ne") {
   const key = env("BREVO_API_KEY");
@@ -311,8 +322,9 @@ async function emailCodeVerify(body: Record<string, unknown>): Promise<Response>
   const taken = await takeCode(email, code);
   if (taken instanceof Response) return taken;
   const row = taken;
-  // A code mailed for a forgotten PIN only resets the PIN.
-  if (row.purpose === "pin_reset") return fail("code_wrong");
+  // A code mailed for a forgotten PIN only resets the PIN, and one that
+  // confirms a signed-in member (9400) only does that - neither signs in.
+  if (row.purpose !== "signup" && row.purpose !== "reset") return fail("code_wrong");
 
   let found = await userByEmail(email);
   if (!found) {
@@ -731,6 +743,111 @@ async function pinResetFinish(body: Record<string, unknown>): Promise<Response> 
   return reply(await sessionFor(data.user));
 }
 
+// ---- "it's really me" (9400) -------------------------------------------
+
+/**
+ * Checks a password or an old 6-digit PIN, counting wrong tries in
+ * identity_checks with the same locks as a PIN: the lock is read first,
+ * so a locked account isn't even checked.
+ */
+async function checkCounted(
+  userId: string,
+  check: () => Promise<boolean>,
+  codes: { wrong: string; locked: string },
+): Promise<Response | null> {
+  const { data: row } = await admin
+    .from("identity_checks")
+    .select("failed_count, locked_until")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (row?.locked_until && Date.parse(row.locked_until) > Date.now()) {
+    return fail(codes.locked, { minutes: Math.ceil((Date.parse(row.locked_until) - Date.now()) / 60_000) });
+  }
+  if (await check()) return null;
+
+  const failed = (row?.failed_count ?? 0) + 1;
+  const minutes = lockFor(failed);
+  const { error } = await admin.from("identity_checks").upsert({
+    user_id: userId,
+    failed_count: failed,
+    locked_until: minutes ? new Date(Date.now() + minutes * 60_000).toISOString() : null,
+    updated_at: new Date().toISOString(),
+  });
+  if (error) throw error;
+  return minutes ? fail(codes.locked, { minutes }) : fail(codes.wrong, { left: 5 - (failed % 5) });
+}
+
+/** A code to the signed-in member's own email, for an account with no PIN or password. */
+async function identityCodeSend(req: Request, body: Record<string, unknown>): Promise<Response> {
+  const user = await signedInUser(req);
+  if (!user) return fail("signed_out");
+  if (!user.email || !user.email_confirmed_at) return fail("no_email");
+  return await sendCode(user.email.toLowerCase(), "confirm", body.lang === "ne" ? "ne" : "en");
+}
+
+async function identityConfirm(req: Request, body: Record<string, unknown>): Promise<Response> {
+  const user = await signedInUser(req);
+  if (!user) return fail("signed_out");
+  const method = body.method;
+
+  if (method === "pin") {
+    const pin = String(body.pin ?? "");
+    const { data: row } = await admin.from("account_pins").select("*").eq("user_id", user.id).maybeSingle();
+    if (row) {
+      if (!isFourDigits(pin)) return fail("pin_wrong");
+      const refused = await checkPin(row as PinRow, pin);
+      if (refused) return refused;
+    } else {
+      // An old 6-digit phone PIN (6000), which is the account's password.
+      if (!user.phone) return fail("no_pin");
+      if (!/^\d{6}$/.test(pin)) return fail("pin_wrong");
+      const refused = await checkCounted(
+        user.id,
+        async () => {
+          const { data, error } = await admin.rpc("legacy_pin_matches", { p_user: user.id, p_pin: pin });
+          if (error) throw error;
+          return data === true;
+        },
+        { wrong: "pin_wrong", locked: "pin_locked" },
+      );
+      if (refused) return refused;
+    }
+  } else if (method === "password") {
+    const password = String(body.password ?? "");
+    if (!user.email) return fail("no_password");
+    if (!password || password.length > 200) return fail("password_wrong");
+    const refused = await checkCounted(
+      user.id,
+      async () => {
+        const { data, error } = await admin.rpc("account_password_matches", { p_user: user.id, p_password: password });
+        if (error) throw error;
+        return data === true;
+      },
+      { wrong: "password_wrong", locked: "password_locked" },
+    );
+    if (refused) return refused;
+  } else if (method === "email_code") {
+    if (!user.email || !user.email_confirmed_at) return fail("no_email");
+    const taken = await takeCode(user.email.toLowerCase(), String(body.code ?? ""));
+    if (taken instanceof Response) return taken;
+    if (taken.purpose !== "confirm") return fail("code_wrong");
+  } else {
+    return reply({ error: "bad_request" }, 400);
+  }
+
+  const now = new Date().toISOString();
+  const { error } = await admin.from("identity_checks").upsert({
+    user_id: user.id,
+    confirmed_at: now,
+    method,
+    failed_count: 0,
+    locked_until: null,
+    updated_at: now,
+  });
+  if (error) throw error;
+  return reply({ ok: true });
+}
+
 // ---- entry ------------------------------------------------------------
 
 Deno.serve(async (req) => {
@@ -770,6 +887,10 @@ Deno.serve(async (req) => {
         return await pinResetStatus(body);
       case "pin_reset_finish":
         return await pinResetFinish(body);
+      case "identity_code_send":
+        return await identityCodeSend(req, body);
+      case "identity_confirm":
+        return await identityConfirm(req, body);
       default:
         return reply({ error: "bad_request" }, 400);
     }

@@ -54,13 +54,18 @@ const MESSAGES: Record<string, StringKey> = {
 
 type Answer = Record<string, unknown> & { error?: string };
 
-async function call(action: string, fields: Record<string, unknown>): Promise<Answer> {
+async function call(
+  action: string,
+  fields: Record<string, unknown>,
+  /** Codes worded for this step rather than for signing in. */
+  wording: Record<string, StringKey> = {},
+): Promise<Answer> {
   const { data, error } = await supabase.functions.invoke<Answer>("account-auth", {
     body: { action, ...fields },
   });
   if (error || !data) throw new AccountAuthError("server", translateStatic("somethingWrong"));
   if (data.error) {
-    let message = translateStatic(MESSAGES[data.error] ?? "somethingWrong");
+    let message = translateStatic(wording[data.error] ?? MESSAGES[data.error] ?? "somethingWrong");
     for (const [key, value] of Object.entries(data)) message = message.replace(`{${key}}`, String(value));
     // "{left} tries left" with no count to show reads as a typo.
     if (data.error === "code_wrong" && data.left === undefined) message = translateStatic("invalidOrExpiredCode");
@@ -135,6 +140,37 @@ export async function getMyPin(): Promise<MyPin | null> {
   const { data, error } = await supabase.rpc("my_pin");
   if (error) throw error;
   return data ? (data as MyPin) : null;
+}
+
+// ---- "it's really me", before a name or age change (9400) -----------------
+
+/** Wrong answers here are about this account, not a phone number. */
+const CONFIRM_WORDING: Record<string, StringKey> = {
+  pin_wrong: "confirmPinWrong",
+  pin_locked: "confirmPinLocked",
+  password_wrong: "confirmPasswordWrong",
+  password_locked: "confirmPasswordLocked",
+  no_pin: "confirmNoPin",
+  no_password: "confirmNoPassword",
+  no_email: "confirmNoEmail",
+};
+
+/** Sends a 4-digit code to the signed-in member's own email. */
+export async function sendIdentityCode(lang: "en" | "ne"): Promise<void> {
+  await call("identity_code_send", { lang }, CONFIRM_WORDING);
+}
+
+export type IdentityProof =
+  | { method: "pin"; pin: string }
+  | { method: "password"; password: string }
+  | { method: "email_code"; code: string };
+
+/**
+ * Checks the PIN, password or email code. Once it passes, the next
+ * request sent in the following 10 minutes counts as confirmed.
+ */
+export async function confirmIdentity(proof: IdentityProof): Promise<void> {
+  await call("identity_confirm", { ...proof }, CONFIRM_WORDING);
 }
 
 // ---- a forgotten PIN (8800) ------------------------------------------------

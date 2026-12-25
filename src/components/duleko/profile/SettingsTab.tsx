@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Eye, Gift, Info, KeyRound, Smartphone, Languages, LogOut, Mail, MapPin, MessageSquare, ShieldAlert, Store, Trash2, Users } from "lucide-react";
+import { ArrowLeft, Eye, Gift, Info, KeyRound, Smartphone, Languages, LogOut, Mail, MapPin, MessageSquare, ShieldAlert, Store, Trash2, UserPen, Users } from "lucide-react";
 import { AppearancePicker } from "@/components/duleko/AppearancePicker";
 import { InviteFriendsDialog } from "@/components/duleko/profile/InviteFriendsDialog";
 import { CalendarPicker } from "@/components/duleko/CalendarPicker";
@@ -54,7 +54,14 @@ const WorkAreaPicker = lazy(() =>
  * and talks to you, who can see and reach you, your account, and help.
  * Two columns once there's room.
  */
-export function SettingsTab({ onOpenAbout }: { onOpenAbout: () => void }) {
+export function SettingsTab({
+  onOpenAbout,
+  onRequestChange,
+}: {
+  onOpenAbout: () => void;
+  /** Name and age: the request the Duleko team checks (9400). */
+  onRequestChange: () => void;
+}) {
   const { t } = useI18n();
   const { user, profile } = useSession();
   const { toast } = useToast();
@@ -156,6 +163,7 @@ export function SettingsTab({ onOpenAbout }: { onOpenAbout: () => void }) {
             ) : myPin.isSuccess ? (
               <ListRow icon={Smartphone} title={t("addPin")} hint={t("addPinHint")} onClick={() => setAddPinOpen(true)} />
             ) : null}
+            <ListRow icon={UserPen} title={t("changeSettingsRow")} hint={t("changeSettingsHint")} onClick={onRequestChange} />
             <ListRow icon={Gift} title={t("referralInvite")} hint={t("referralInviteHint")} onClick={() => setInviteOpen(true)} />
             <ListRow icon={Users} title={t("myFriends")} to="/friends" />
             <ListRow

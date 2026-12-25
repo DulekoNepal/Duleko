@@ -221,9 +221,22 @@ old SQL reset still works if ever needed:
   where phone = '977<number>';
   ```
 
-### A member must change a verified name or age
+### Someone asks to change their name or age
 
-Staff remove the badge from the profile's menu; the member edits; they send their ID again.
+The member sends a request from their profile (`9400`) with one legal document, after
+confirming it's them with their PIN, password or an email code. It shows up at **Profile →
+Staff → Profile changes** (`/staff/changes`) with an alert to every staff member.
+
+1. Read **Now** and **Asked for**, then the reason and the member's note.
+2. Open the document photos. The new value must be on the document, written the same way.
+   Compare the face and details with the ID from the member's last approved check, shown beside
+   it.
+3. Mind the flags: many requests in 30 days, earlier changes, a new account, or a document of a
+   different person.
+4. **Approve and change** (the profile changes at once and the badge stays) or **Reject** with a
+   reason; "Other" needs a note, which the member reads. You can't decide your own request.
+
+Nobody needs to remove a badge any more for a name or age change.
 
 ### Remove a referral
 

@@ -93,6 +93,24 @@ const KYC_ERRORS: [string, StringKey][] = [
   ["PIN_RESET_GONE", "errPinResetGone"],
   ["PIN_RESET_DECIDED", "errPinResetDecided"],
   ["PIN_RESET_OWN", "errPinResetOwn"],
+  // Name and age changes the team checks (9400)
+  ["NAME_CHANGE_NEEDS_REQUEST", "errNameChangeNeedsRequest"],
+  ["AGE_CHANGE_NEEDS_REQUEST", "errAgeChangeNeedsRequest"],
+  ["CHANGE_CONFIRM_FIRST", "errChangeConfirmFirst"],
+  ["CHANGE_PENDING", "errChangePending"],
+  ["CHANGE_TOO_MANY", "errChangeTooMany"],
+  ["CHANGE_SAME", "changeSameValue"],
+  ["CHANGE_BAD_NAME", "changeNameTooShort"],
+  ["CHANGE_BAD_AGE", "profileAgeRule"],
+  ["CHANGE_NOTE_REQUIRED", "changeNoteNeeded"],
+  ["CHANGE_BACK_REQUIRED", "changeDocBackMissing"],
+  ["CHANGE_DOCUMENT_REQUIRED", "changeDocMissing"],
+  ["CHANGE_BAD_DOCUMENT", "errChangeFile"],
+  ["CHANGE_BAD_FILE", "errChangeFile"],
+  ["CHANGE_GONE", "errPinResetGone"],
+  ["CHANGE_DECIDED", "errChangeDecided"],
+  ["CHANGE_OWN", "errChangeOwn"],
+  ["CHANGE_REASON_REQUIRED", "errChangeReasonRequired"],
 ];
 
 /** Turns any thrown value into a short message we can show a user. */
