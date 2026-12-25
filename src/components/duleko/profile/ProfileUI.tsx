@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { useCalendarNames, WEEKDAY_SHORT } from "@/components/duleko/AvailabilityCalendar";
 import { SkillTile } from "@/components/duleko/SkillIcon";
-import { VerifiedBadge, verificationTier, type VerificationTier } from "@/components/duleko/VerifiedBadge";
+import { VerifiedBadge, verificationTier } from "@/components/duleko/VerifiedBadge";
 import { DulekoCover } from "./DulekoCover";
 import { PlanBadge } from "@/components/duleko/payments/PlanBadge";
 import { Avatar } from "@/components/ui/avatar";
@@ -104,26 +104,17 @@ export function HeroBody({ children }: { children: React.ReactNode }) {
 /**
  * The photo pulled up into the cover, with whatever sits on its corner (a
  * camera button on your own, the online dot on someone else's), and the
- * actions using the room beside it.
+ * actions using the room beside it. The photo sits in a plain white border
+ * for everyone; the badge by the name and on the cover shows who is verified.
  */
-/** The ring around the profile photo: mild green, mild orange, both for staff. */
-const PHOTO_RING: Record<VerificationTier, React.CSSProperties> = {
-  staff: { background: "conic-gradient(#86efac, #fdba74, #86efac, #fdba74, #86efac)" },
-  full: { background: "#86efac" },
-  half: { background: "#fdba74" },
-  none: {},
-};
-
 export function HeroTopRow({
   name,
   src,
-  tier = "none",
   badge,
   actions,
 }: {
   name: string;
   src?: string | null;
-  tier?: VerificationTier;
   badge?: React.ReactNode;
   actions?: React.ReactNode;
 }) {
@@ -132,15 +123,7 @@ export function HeroTopRow({
   const avatar = <Avatar name={name} src={src} size={112} className="h-22! w-22! @2xl:h-30! @2xl:w-30!" />;
   return (
     <div className="flex items-start justify-between gap-3">
-      <div
-        className={cn(
-          "relative -mt-12 shrink-0 rounded-full bg-surface shadow-md @2xl:-mt-16",
-          // A ring draws outside its element, so the white gap takes the
-          // inner half of the padding and the colour shows in the outer half.
-          tier === "none" ? "p-1" : "p-1.5 [&>*:first-child]:ring-[3px] [&>*:first-child]:ring-surface",
-        )}
-        style={PHOTO_RING[tier]}
-      >
+      <div className="relative -mt-12 shrink-0 rounded-full bg-surface p-1 shadow-sm @2xl:-mt-16">
         {/* A real photo opens full screen, for anyone; initials have nothing to show. */}
         {src ? (
           <button

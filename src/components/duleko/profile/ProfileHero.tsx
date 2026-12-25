@@ -14,7 +14,6 @@ import { updateProfile, uploadAvatar } from "@/lib/queries";
 import { copyLink, profileUrl, shareProfile } from "@/lib/share";
 import { errorMessage } from "@/lib/supabase";
 import { cn, formatNumber } from "@/lib/utils";
-import { verificationTier } from "@/components/duleko/VerifiedBadge";
 import {
   HeroBody,
   HeroCard,
@@ -209,7 +208,6 @@ export function ProfileHero({
         <HeroTopRow
           name={profile.full_name}
           src={avatar.preview ?? profile.avatar_url}
-          tier={verificationTier(profile)}
           badge={
             <PhotoPicker
               upload={avatar}
