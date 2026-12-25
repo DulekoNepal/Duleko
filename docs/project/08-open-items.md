@@ -55,6 +55,7 @@ Ordered by urgency.
 | 30 Oct | **Get verified with two buttons** | ID check and Duleko certification; up to 5 certificates |
 | 31 Oct | **Who can call me** | Everyone by default and every member moved to it; Friends = friends + open work requests; Accepted work only blocks friends too; "nobody" retired |
 | 31 Oct | **Covers follow the time of day** | Hills at dawn for members, Phewa Lake for staff, real Nepal sun position |
+| 25 Dec | **Name and age change only by request** | One legal document plus the PIN, password or an emailed code; staff approve at `/staff/changes` and the badge stays. Free without a request: a new profile's first 24 hours (unless ID-checked), spaces and capitals, filling an empty age, adding a year after a birthday. One waiting request per field, 3 in 30 days; staff can't decide their own (`9400`) |
 
 ---
 
