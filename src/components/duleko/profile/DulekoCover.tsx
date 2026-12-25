@@ -1521,7 +1521,7 @@ export function DulekoCover({
   roleTitle,
   places = [],
   at,
-  bare = false,
+  noPill = false,
   onBadge,
   onSkill,
   className,
@@ -1547,11 +1547,8 @@ export function DulekoCover({
   places?: CoverPlace[];
   /** A fixed moment to show instead of the clock (for previews). */
   at?: Date;
-  /**
-   * Just the picture and its time: no badge pill and no skill or role
-   * medal. The profile header shows those under the name instead.
-   */
-  bare?: boolean;
+  /** No badge pill: the profile header shows the level under the name instead. */
+  noPill?: boolean;
   /** Makes the badge pill a button (not on staff covers). */
   onBadge?: () => void;
   /** Makes the top skill, the ticked icons and the tools on the path buttons (not on staff covers). */
@@ -1655,7 +1652,7 @@ export function DulekoCover({
       </div>
 
       {/* The same seal as the name badge: hollow green, hollow orange, solid for staff. */}
-      {!bare && (
+      {!noPill && (
         <Tap
           onClick={badgeTap}
           className="absolute right-2 top-2 inline-flex items-center gap-0.5 rounded-full bg-black/35 py-px pl-0.5 pr-1.5 text-[7px] font-semibold text-white ring-1 ring-white/15 backdrop-blur @md:right-3 @md:top-2.5 @md:gap-1 @md:py-0.5 @md:pl-1 @md:pr-2 @md:text-[9px] @2xl:right-4 @2xl:top-3.5 @2xl:text-[10px]"
@@ -1685,14 +1682,14 @@ export function DulekoCover({
         </Tap>
       )}
 
-      {!bare && caption && (
-        <div className="absolute bottom-2.5 right-2 flex items-center gap-1 @md:bottom-3 @md:right-3 @md:gap-2 @2xl:bottom-4 @2xl:right-4">
-          <div className="flex max-w-24 flex-col items-end text-right text-white [text-shadow:0_1px_6px_rgb(0_0_0/0.6)] @md:max-w-32 @2xl:max-w-40">
+      {caption && (
+        <div className="absolute bottom-2 right-2 flex items-center gap-1 @md:bottom-2.5 @md:right-2.5 @md:gap-1.5 @2xl:bottom-3 @2xl:right-3">
+          <div className="flex max-w-24 flex-col items-end text-right text-white [text-shadow:0_1px_6px_rgb(0_0_0/0.6)] @md:max-w-28 @2xl:max-w-32">
             <Tap onClick={openTop} label={openLabel} className="block max-w-full rounded text-right">
-              <span className="block text-[7px] font-medium uppercase tracking-wider text-white/80 @md:text-[8px] @2xl:text-[9px]">
+              <span className="block text-[6px] font-medium uppercase tracking-wider text-white/80 @md:text-[7px] @2xl:text-[8px]">
                 {staff ? t("coverRole") : t("coverTopSkill")}
               </span>
-              <span className="block truncate text-[10px] font-semibold leading-tight @md:text-xs @2xl:text-sm">
+              <span className="block truncate text-[9px] font-semibold leading-tight @md:text-[10px] @2xl:text-xs">
                 {caption}
               </span>
             </Tap>
@@ -1740,11 +1737,11 @@ export function DulekoCover({
           <Tap
             onClick={openTop}
             label={openLabel}
-            className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-black/35 ring-[1.5px] backdrop-blur-sm @md:h-10 @md:w-10 @md:ring-2 @2xl:h-12 @2xl:w-12"
+            className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-black/35 ring-[1.5px] backdrop-blur-sm @md:h-7 @md:w-7 @2xl:h-8 @2xl:w-8"
             style={{ "--tw-ring-color": ink.line } as React.CSSProperties}
           >
             {Icon && (
-              <Icon className="h-3.5 w-3.5 @md:h-5 @md:w-5 @2xl:h-6 @2xl:w-6" style={{ color: ink.soft }} aria-hidden />
+              <Icon className="h-2.5 w-2.5 @md:h-3.5 @md:w-3.5 @2xl:h-4 @2xl:w-4" style={{ color: ink.soft }} aria-hidden />
             )}
           </Tap>
         </div>

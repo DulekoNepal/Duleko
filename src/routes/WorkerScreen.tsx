@@ -563,15 +563,13 @@ export function WorkerScreen() {
               }
             />
 
-            {/* Their level and skill open their Skills and badge page, read-only; your own, yours. */}
+            {/* Their level opens their Skills and badge page, read-only; your own, Get verified. */}
             <HeroIdentity
               person={w}
               plan={plan.data}
-              skills={skillList}
               onBadge={() =>
                 isMe ? navigate({ to: "/verify" }) : navigate({ to: "/worker/$workerId/skills", params: { workerId: handle } })
               }
-              onSkill={openSkill}
             />
 
             <HeroSummary>

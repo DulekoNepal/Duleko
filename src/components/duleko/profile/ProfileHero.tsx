@@ -201,6 +201,7 @@ export function ProfileHero({
 
   return (
     <HeroCard lifted={menuOpen}>
+      {/* Your skills on the cover open your Skills and badge page. */}
       <HeroCover person={profile} skills={skills.data ?? []} onSkill={openSkill} />
 
       <HeroBody>
@@ -260,14 +261,8 @@ export function ProfileHero({
           }
         />
 
-        {/* Your level opens Get verified; your skill, your Skills and badge page. */}
-        <HeroIdentity
-          person={profile}
-          plan={plan.data?.plan}
-          skills={skills.data ?? []}
-          onBadge={() => navigate({ to: "/verify" })}
-          onSkill={openSkill}
-        />
+        {/* Your level opens Get verified. */}
+        <HeroIdentity person={profile} plan={plan.data?.plan} onBadge={() => navigate({ to: "/verify" })} />
 
         <HeroSummary>
           <StatStrip items={stats} />

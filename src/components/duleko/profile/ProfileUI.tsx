@@ -60,26 +60,33 @@ export function HeroCard({ lifted = false, children }: { lifted?: boolean; child
 /**
  * The cover: photos of the five famous places nearest the person's district,
  * a minute each and lit for the time of day (Duleko's own drawing until they
- * set a district - see DulekoCover). Just the picture and its time: the
- * badge level and the top skill or role sit under the name (HeroIdentity).
- * On the drawing, the tools along the path open whatever `onSkill` leads to.
+ * set a district - see DulekoCover), with their top skill and its checked
+ * skills (their role, for staff) in the bottom-right corner. The badge level
+ * sits under the name (HeroIdentity), so the cover has no pill.
+ * Its skills open whatever `onSkill` leads to.
  */
 export function HeroCover({
   person,
   skills,
   onSkill,
 }: {
-  person: Pick<Profile, "id" | "district" | "is_verified" | "verified_skill_ids" | "staff_role">;
-  /** Their skills in profile order - the drawing follows them (see DulekoCover). */
+  person: Pick<
+    Profile,
+    "id" | "district" | "is_verified" | "verified_skill_ids" | "staff_role" | "staff_title_en" | "staff_title_ne"
+  >;
+  /** Their skills in profile order - the cover follows them (see DulekoCover). */
   skills: Skill[];
   onSkill?: (skillId: string) => void;
 }) {
+  const { lang } = useI18n();
+  const role = lang === "ne" ? (person.staff_title_ne ?? person.staff_title_en) : person.staff_title_en;
   return (
     <DulekoCover
-      bare
+      noPill
       tier={verificationTier(person)}
       skills={skills}
       verifiedSkillIds={person.verified_skill_ids}
+      roleTitle={role}
       places={coverPlacesFor(person.district, person.id)}
       onSkill={onSkill}
       className="h-28 sm:rounded-t-3xl @md:h-36 @2xl:h-44 @4xl:h-52"
@@ -154,31 +161,24 @@ function LineLink({ onClick, className, children }: { onClick?: () => void; clas
 }
 
 /**
- * Name, badge and plan; then what they do and how far Duleko has checked
- * them ("Electrician · Fully verified", or "Tech Lead · Duleko staff");
- * the headline; then where they are and when they joined. The skill and
- * the check level are shortcuts when `onSkill` / `onBadge` are given.
+ * Name, badge and plan; then how far Duleko has checked them ("Fully
+ * verified", "Duleko staff"), a shortcut when `onBadge` is given; the
+ * headline; then where they are and when they joined. Their top skill or
+ * role is on the cover.
  */
 export function HeroIdentity({
   person,
   plan,
-  skills = [],
   onBadge,
-  onSkill,
 }: {
   /** Their paid plan, shown as a badge after the name (9000). */
   plan?: PlanId | null;
-  /** Their skills in profile order: the first checked one (else the first) is named. */
-  skills?: Skill[];
   onBadge?: () => void;
-  onSkill?: (skillId: string) => void;
   person: Pick<
     Profile,
     | "full_name"
     | "bio"
     | "staff_role"
-    | "staff_title_en"
-    | "staff_title_ne"
     | "is_verified"
     | "verified_skill_ids"
     | "created_at"
@@ -193,9 +193,6 @@ export function HeroIdentity({
   const place = locationShort(person, lang);
   const tier = verificationTier(person);
   const staff = tier === "staff";
-  const top = skills.find((s) => person.verified_skill_ids.includes(s.id)) ?? skills[0] ?? null;
-  const role = lang === "ne" ? (person.staff_title_ne ?? person.staff_title_en) : person.staff_title_en;
-  const lead = staff ? role : top ? skillName(top, lang) : null;
   const level = staff
     ? t("coverDulekoTeam")
     : tier === "full"
@@ -216,20 +213,7 @@ export function HeroIdentity({
         />
         <PlanBadge plan={plan} className="text-[11px]" />
       </h2>
-      <p className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 text-sm leading-5">
-        {lead && (
-          <>
-            <LineLink
-              onClick={!staff && top && onSkill ? () => onSkill(top.id) : undefined}
-              className="font-semibold text-slate-800"
-            >
-              {lead}
-            </LineLink>
-            <span className="text-slate-300" aria-hidden>
-              ·
-            </span>
-          </>
-        )}
+      <p className="mt-1 text-sm leading-5">
         <LineLink onClick={staff ? undefined : onBadge} className="text-slate-500">
           {level}
         </LineLink>
