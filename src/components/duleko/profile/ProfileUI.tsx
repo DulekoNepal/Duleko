@@ -446,18 +446,20 @@ export function StickyTabBar<T extends string>({
 // ---------------------------------------------------------------------
 
 /**
- * One column on a phone, in the order the children's `order-*` classes
- * give; two from @3xl, where each ProfileColumn becomes a column of its
- * own and the order resets.
+ * The Overview cards. Phone: one column, in the order the cards' `order-*`
+ * classes give. Tablet (@2xl): two side by side, and a card with
+ * `@2xl:col-span-2` takes the whole row. Wide (@3xl): each ProfileColumn
+ * becomes a real column - the facts' one narrower - and the order resets.
  */
 export function ProfileColumns({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-3 md:gap-4 @3xl:grid @3xl:grid-cols-[minmax(0,7fr)_minmax(0,4fr)] @3xl:items-start">
+    <div className="grid grid-cols-1 gap-3 md:gap-4 @2xl:grid-cols-2 @2xl:items-start @3xl:grid-cols-[minmax(0,7fr)_minmax(0,4fr)]">
       {children}
     </div>
   );
 }
 
+/** Its cards join the outer grid until it's wide enough for two real columns. */
 export function ProfileColumn({ children }: { children: React.ReactNode }) {
   return <div className="contents @3xl:flex @3xl:min-w-0 @3xl:flex-col @3xl:gap-4">{children}</div>;
 }
@@ -534,58 +536,79 @@ export function AboutText({ text }: { text: string }) {
   );
 }
 
-/** One fact in a details list. Use inside a <dl className={FACT_LIST}>. */
-export function Fact({ icon: Icon, label, children }: { icon: LucideIcon; label: string; children: React.ReactNode }) {
+/** The soft inset tile skills and facts sit in. */
+const TILE = "min-w-0 rounded-xl bg-slate-50 ring-1 ring-inset ring-slate-200/70";
+
+/**
+ * Facts as small tiles, two to a row. Use FactTile inside; give `wide` to
+ * the long ones (a place, a phone) and to an odd one out at the end.
+ */
+export const FACT_GRID = "grid grid-cols-2 gap-2";
+
+/** One fact as a small tile, in a FACT_GRID. `wide` takes the whole row. */
+export function FactTile({
+  icon: Icon,
+  label,
+  wide = false,
+  children,
+}: {
+  icon: LucideIcon;
+  label: string;
+  wide?: boolean;
+  children: React.ReactNode;
+}) {
   return (
-    <div className="flex min-w-0 gap-3 py-2.5">
-      <Icon className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" aria-hidden />
-      <div className="min-w-0 flex-1">
-        <dt className="text-xs text-slate-500">{label}</dt>
-        <dd className="mt-0.5 break-words text-sm font-medium text-slate-900">{children}</dd>
-      </div>
+    <div className={cn(TILE, "px-3 py-2.5", wide && "col-span-2")}>
+      <dt className="flex min-w-0 items-start gap-1.5 text-xs leading-4 text-slate-500">
+        <Icon className="h-3.5 w-3.5 shrink-0 translate-y-px text-slate-400" aria-hidden />
+        {/* Wraps on a narrow phone rather than cutting "Highest education" short. */}
+        <span className="min-w-0">{label}</span>
+      </dt>
+      <dd className="mt-1 break-words text-sm font-semibold text-slate-900">{children}</dd>
     </div>
   );
 }
 
-export const FACT_LIST = "-my-2.5 divide-y divide-slate-100";
-
 /**
- * Skills with their price on the right. `onRateMissing` turns "No rate
- * set" into a shortcut (your own profile, to set one).
+ * Skills as tiles, each with its price: one column on a phone, two once
+ * the card has room. On your own profile (`onRateMissing`) a missing price
+ * is a shortcut to set one; on someone else's it just says so.
  */
-export function SkillRateList({ skills, onRateMissing }: { skills: UserSkillDetail[]; onRateMissing?: () => void }) {
+export function SkillTiles({ skills, onRateMissing }: { skills: UserSkillDetail[]; onRateMissing?: () => void }) {
   const { t, lang } = useI18n();
   return (
-    <ul className="-my-1 divide-y divide-slate-100">
-      {skills.map((s) => {
-        const label = s.id === "other" && s.custom_label ? s.custom_label : skillName(s, lang);
-        return (
-          <li key={s.id} className="flex min-w-0 items-center gap-3 py-2.5">
-            <SkillTile skillId={s.id} category={s.category} className="h-10 w-10" />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold text-slate-900">{label}</p>
-              {s.custom_note && <p className="line-clamp-1 text-xs text-slate-500">{s.custom_note}</p>}
-            </div>
-            {s.rate_amount != null ? (
-              <p className="shrink-0 text-right leading-tight">
-                <span className="block text-sm font-bold tabular-nums text-slate-900">{formatMoney(s.rate_amount, lang)}</span>
-                {s.rate_unit && <span className="block text-[11px] text-slate-500">/ {s.rate_unit}</span>}
-              </p>
-            ) : onRateMissing ? (
-              <button
-                type="button"
-                onClick={onRateMissing}
-                className="shrink-0 rounded-full px-2 py-1 text-[11px] font-medium text-slate-400 transition-colors hover:bg-brand-50 hover:text-brand-700"
-              >
-                {t("rateNotSet")}
-              </button>
-            ) : (
-              <span className="shrink-0 text-[11px] text-slate-400">{t("rateNotSet")}</span>
-            )}
-          </li>
-        );
-      })}
-    </ul>
+    <div className="@container">
+      <ul className="grid grid-cols-1 gap-2 @md:grid-cols-2">
+        {skills.map((s) => {
+          const label = s.id === "other" && s.custom_label ? s.custom_label : skillName(s, lang);
+          return (
+            <li key={s.id} className={cn(TILE, "flex items-center gap-3 p-2.5")}>
+              <SkillTile skillId={s.id} category={s.category} className="h-10 w-10" />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold text-slate-900">{label}</p>
+                {s.custom_note && <p className="line-clamp-2 text-xs text-slate-500">{s.custom_note}</p>}
+              </div>
+              {s.rate_amount != null ? (
+                <p className="shrink-0 text-right leading-tight">
+                  <span className="block text-sm font-bold tabular-nums text-brand-800">{formatMoney(s.rate_amount, lang)}</span>
+                  {s.rate_unit && <span className="block text-[11px] text-slate-500">/ {s.rate_unit}</span>}
+                </p>
+              ) : onRateMissing ? (
+                <button
+                  type="button"
+                  onClick={onRateMissing}
+                  className="shrink-0 rounded-full border border-dashed border-slate-300 px-2.5 py-1 text-[11px] font-semibold text-slate-500 transition-colors hover:border-brand-400 hover:bg-brand-50 hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+                >
+                  {t("rateNotSet")}
+                </button>
+              ) : (
+                <span className="shrink-0 text-[11px] text-slate-400">{t("rateNotSet")}</span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 

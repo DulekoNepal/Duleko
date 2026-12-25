@@ -313,7 +313,6 @@ const strings = {
     "Not taking new work right now - you can still chat.",
     "अहिले नयाँ काम लिनुहुन्न - तर कुराकानी गर्न सक्नुहुन्छ।",
   ],
-  workerCalendarTitle: ["Busy and free days", "व्यस्त र खाली दिन"],
   workerNoBusyDays: ["No busy days marked - open every day.", "कुनै दिन व्यस्त चिन्ह लगाइएको छैन - हरेक दिन खाली।"],
   workerCalendarHint: [
     "Booked days are already taken. Pick a free day when you send a request.",

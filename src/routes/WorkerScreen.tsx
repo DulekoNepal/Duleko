@@ -30,6 +30,7 @@ import {
   UserCheck,
   UserPlus,
   Wallet,
+  type LucideIcon,
 } from "lucide-react";
 import { PaymentCard } from "@/components/duleko/payments/PaymentCard";
 import { paymentMethodsKey } from "@/components/duleko/payments/PaymentMethodsManager";
@@ -40,8 +41,8 @@ import {
   BusyDaysSummary,
   CertificateList,
   EmptyNote,
-  FACT_LIST,
-  Fact,
+  FACT_GRID,
+  FactTile,
   HeroBody,
   HeroCard,
   HeroCover,
@@ -51,7 +52,7 @@ import {
   ProfileColumn,
   ProfileColumns,
   SectionSkeleton,
-  SkillRateList,
+  SkillTiles,
   StatStrip,
   StatusStrip,
   StickyTabBar,
@@ -100,6 +101,9 @@ import { addDays, cn, formatNumber, locationLine, toDateKey, todayKey } from "@/
 
 /** The tabs under the header - the same bar your own Profile has. */
 type WorkerTab = "overview" | "calendar" | "reviews";
+
+/** A facts-column card on a tablet: two side by side, an odd one out at the end takes the row. */
+const PAIR = "@2xl:[&:last-child:nth-child(odd)]:col-span-2";
 
 /**
  * Someone's profile, as anyone else meets it - built from the same pieces
@@ -363,6 +367,12 @@ export function WorkerScreen() {
   const methods = paymentMethods.data ?? [];
   const busyDaysCount = (availability.data ?? []).filter((d) => d.status === "booked").length;
   const rated = w.rating_count > 0;
+  // Education, age and member ID: the short facts, two to a row under the place.
+  const shortFacts: { icon: LucideIcon; label: string; value: React.ReactNode }[] = [
+    ...(w.education ? [{ icon: GraduationCap, label: t("highestEducation"), value: w.education }] : []),
+    ...(w.age != null ? [{ icon: Cake, label: t("age"), value: t("yearsOld", { count: formatNumber(w.age, lang) }) }] : []),
+    { icon: IdCard, label: t("memberId"), value: <span className="font-mono text-[13px] tracking-wide">{w.member_no}</span> },
+  ];
 
   // Staff moderation only ever targets an ordinary member - never your own
   // profile, and never another staff member's (verify/suspend a colleague
@@ -391,14 +401,14 @@ export function WorkerScreen() {
   const openChat = () => withAuth(() => navigate({ to: "/chat/$otherId", params: { otherId: w.id } }));
   const openRequest = () => withAuth(() => setRequestOpen(true));
 
-  // Chat, Call and the friend button share one outline look. Under the
+  // Chat, Call and the friend button share one plain outline look. Under the
   // Request button on a phone they're small tiles, icon over label, so a
   // longer Nepali label still fits a third of the width; pills beside it
   // from @xl.
   const secondary = cn(
     "inline-flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-2xl border border-slate-300 bg-surface px-1.5 py-1.5 text-xs font-semibold text-slate-700",
     "@xl:h-10 @xl:flex-row @xl:gap-1.5 @xl:rounded-full @xl:px-3 @xl:py-0 @xl:text-[13px]",
-    "transition-colors duration-200 hover:border-brand-300 hover:bg-brand-50 hover:text-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2 disabled:opacity-60",
+    "transition-colors duration-200 hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2 disabled:opacity-60",
   );
 
   const callButton = canCall ? (
@@ -434,9 +444,9 @@ export function WorkerScreen() {
     <button
       type="button"
       onClick={() => setUnfriendOpen(true)}
-      className={cn(secondary, "border-brand-200 bg-brand-50 text-brand-800")}
+      className={secondary}
     >
-      <UserCheck className="h-4 w-4 shrink-0" aria-hidden />
+      <UserCheck className="h-4 w-4 shrink-0 text-brand-600" aria-hidden />
       <span className="max-w-full truncate">{t("alreadyFriends")}</span>
     </button>
   ) : null;
@@ -633,9 +643,9 @@ export function WorkerScreen() {
 
             {/* ---- Someone asked to be your friend ---------------------- */}
             {!isMe && incomingRequest && (
-              <div className="animate-in-up mt-3 flex flex-col gap-2.5 rounded-2xl border border-brand-200 bg-brand-50/70 px-3.5 py-2.5 @md:flex-row @md:items-center">
-                <span className="flex min-w-0 flex-1 items-center gap-2 text-[13px] font-semibold text-brand-900">
-                  <UserPlus className="h-4 w-4 shrink-0 text-brand-700" aria-hidden />
+              <div className="animate-in-up mt-3 flex flex-col gap-2.5 rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 @md:flex-row @md:items-center">
+                <span className="flex min-w-0 flex-1 items-center gap-2 text-[13px] font-semibold text-slate-900">
+                  <UserPlus className="h-4 w-4 shrink-0 text-slate-500" aria-hidden />
                   {t("sentYouFriendRequest", { name: w.full_name.split(/\s+/)[0] })}
                 </span>
                 <div className="flex gap-2">
@@ -671,14 +681,16 @@ export function WorkerScreen() {
         />
 
         <div id="worker-panel" role="tabpanel" aria-labelledby={`worker-tab-${tab}`} key={tab} className="@container animate-in-up">
+          {/* The same cards, tiles and layout as your own Profile's Overview:
+              About and Skills, then the facts in a column beside them. */}
           {tab === "overview" && (
             <ProfileColumns>
               <ProfileColumn>
-                <SectionCard compact icon={Info} title={t("about")} className="order-1 @3xl:order-none">
+                <SectionCard compact icon={Info} title={t("about")} className="order-1 @2xl:col-span-2 @3xl:order-none">
                   {w.about?.trim() ? <AboutText text={w.about.trim()} /> : <EmptyNote>{t("noAboutYetOther")}</EmptyNote>}
                 </SectionCard>
 
-                <div id="worker-skills" className="order-2 scroll-mt-36 @3xl:order-none">
+                <div id="worker-skills" className="order-2 scroll-mt-36 @2xl:col-span-2 @3xl:order-none">
                   <SectionCard
                     compact
                     icon={Briefcase}
@@ -694,13 +706,20 @@ export function WorkerScreen() {
                     ) : skillList.length === 0 ? (
                       <EmptyNote>{t("noSkillsYetProfile")}</EmptyNote>
                     ) : (
-                      <SkillRateList skills={skillList} />
+                      <SkillTiles skills={skillList} />
                     )}
                   </SectionCard>
                 </div>
 
+                {/* After the facts on a phone; a full row above them on a tablet. */}
                 {methods.length > 0 && (
-                  <SectionCard compact icon={Wallet} title={t("payTheirDetails")} badge={methods.length} className="order-5 @3xl:order-none">
+                  <SectionCard
+                    compact
+                    icon={Wallet}
+                    title={t("payTheirDetails")}
+                    badge={methods.length}
+                    className="order-5 @2xl:order-3 @2xl:col-span-2 @3xl:order-none"
+                  >
                     {!isMe && <p className="mb-3 text-xs leading-relaxed text-slate-500">{t("payPayHint")}</p>}
                     <div className="grid grid-cols-1 gap-3 @2xl:grid-cols-2">
                       {methods.map((m) => (
@@ -711,47 +730,52 @@ export function WorkerScreen() {
                 )}
               </ProfileColumn>
 
+              {/* On a tablet these pair up, and an odd one out at the end takes the row. */}
               <ProfileColumn>
-                <SectionCard compact icon={IdCard} title={t("profileDetails")} className="order-3 @3xl:order-none">
-                  <dl className={FACT_LIST}>
+                <SectionCard compact icon={IdCard} title={t("profileDetails")} className={cn("order-3 @2xl:order-4 @3xl:order-none", PAIR)}>
+                  <dl className={FACT_GRID}>
                     {place && (
-                      <Fact icon={MapPin} label={t("basedIn")}>
+                      <FactTile icon={MapPin} label={t("basedIn")} wide>
                         {place}
-                      </Fact>
+                      </FactTile>
                     )}
                     {canCall && contact.data?.alt_phone && (
-                      <Fact icon={Phone} label={t("altPhone")}>
+                      <FactTile icon={Phone} label={t("altPhone")} wide>
                         <span className="tabular-nums">{contact.data.alt_phone}</span>
-                      </Fact>
+                      </FactTile>
                     )}
-                    {w.education && (
-                      <Fact icon={GraduationCap} label={t("highestEducation")}>
-                        {w.education}
-                      </Fact>
-                    )}
-                    {w.age != null && (
-                      <Fact icon={Cake} label={t("age")}>
-                        {t("yearsOld", { count: formatNumber(w.age, lang) })}
-                      </Fact>
-                    )}
-                    <Fact icon={IdCard} label={t("memberId")}>
-                      <span className="font-mono text-[13px] tracking-wide">{w.member_no}</span>
-                    </Fact>
+                    {/* The short facts pair up; an odd one out at the end spans the row. */}
+                    {shortFacts.map((fact, i) => (
+                      <FactTile
+                        key={fact.label}
+                        icon={fact.icon}
+                        label={fact.label}
+                        wide={i === shortFacts.length - 1 && shortFacts.length % 2 === 1}
+                      >
+                        {fact.value}
+                      </FactTile>
+                    ))}
                   </dl>
                 </SectionCard>
 
                 {certList.length > 0 && (
-                  <SectionCard compact icon={Award} title={t("certificates")} badge={certList.length} className="order-4 @3xl:order-none">
+                  <SectionCard
+                    compact
+                    icon={Award}
+                    title={t("certificates")}
+                    badge={certList.length}
+                    className={cn("order-4 @2xl:order-5 @3xl:order-none", PAIR)}
+                  >
                     <CertificateList certificates={certList} skills={skillList} />
                   </SectionCard>
                 )}
 
                 {!isMe && (
-                  <SectionCard compact icon={ShieldCheck} title={t("stayingSafeTitle")} className="order-6 @3xl:order-none">
+                  <SectionCard compact icon={ShieldCheck} title={t("stayingSafeTitle")} className={cn("order-6 @3xl:order-none", PAIR)}>
                     <ul className="space-y-2 text-xs leading-relaxed text-slate-600">
                       {(["stayingSafeTip1", "stayingSafeTip2", "stayingSafeTip3"] as const).map((key) => (
                         <li key={key} className="flex gap-2">
-                          <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-600" aria-hidden />
+                          <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden />
                           <span>{t(key)}</span>
                         </li>
                       ))}
@@ -770,10 +794,27 @@ export function WorkerScreen() {
             </ProfileColumns>
           )}
 
+          {/* As on your own Profile: the month first, what's coming up beside it (below on a phone). */}
           {tab === "calendar" && (
             <div className="grid grid-cols-1 gap-3 md:gap-4 @3xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @3xl:items-start">
-              <SectionCard compact icon={CalendarDays} title={t("workerCalendarTitle")} className="@3xl:order-2">
-                <BusyDaysSummary days={availability.data ?? []} emptyText={t("workerNoBusyDays")} hint={t("workerCalendarHint")} />
+              <section className="rounded-2xl border border-slate-200 bg-surface p-3.5 shadow-sm sm:p-5">
+                {availability.isPending ? (
+                  <div className="skeleton h-96 rounded-xl" />
+                ) : (
+                  <AvailabilityCalendar days={availability.data ?? []} monthView />
+                )}
+              </section>
+
+              <SectionCard compact icon={CalendarDays} title={t("busyDaysLabel")}>
+                {availability.isPending ? (
+                  <div className="space-y-2">
+                    <div className="skeleton h-4 w-40 rounded" />
+                    <div className="skeleton h-12 rounded-xl" />
+                    <div className="skeleton h-12 rounded-xl" />
+                  </div>
+                ) : (
+                  <BusyDaysSummary days={availability.data ?? []} emptyText={t("workerNoBusyDays")} hint={t("workerCalendarHint")} />
+                )}
                 {!isMe && (
                   <Button className="mt-4 w-full rounded-full" onClick={openRequest}>
                     <Send className="h-4 w-4" aria-hidden />
@@ -781,14 +822,6 @@ export function WorkerScreen() {
                   </Button>
                 )}
               </SectionCard>
-
-              <section className="rounded-2xl border border-slate-200 bg-surface p-3.5 shadow-sm sm:p-5 @3xl:order-1">
-                {availability.isPending ? (
-                  <div className="skeleton h-80 rounded-xl" />
-                ) : (
-                  <AvailabilityCalendar days={availability.data ?? []} monthView />
-                )}
-              </section>
             </div>
           )}
 
