@@ -17,6 +17,7 @@ export function AppearancePicker() {
   return (
     <ListRow
       icon={HeaderIcon}
+      boxed
       title={t("appearance")}
       trailing={
         <Segmented

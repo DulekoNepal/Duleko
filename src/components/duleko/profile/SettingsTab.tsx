@@ -1,13 +1,38 @@
 import { lazy, Suspense, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Eye, Gift, Info, KeyRound, Smartphone, Languages, LogOut, Mail, MapPin, MessageSquare, ShieldAlert, Store, Trash2, UserPen, Users } from "lucide-react";
+import {
+  ArrowLeft,
+  Bell,
+  CircleUserRound,
+  Copy,
+  Eye,
+  Gift,
+  Info,
+  KeyRound,
+  Languages,
+  LifeBuoy,
+  LogOut,
+  Mail,
+  MapPin,
+  MessageSquare,
+  Palette,
+  Share2,
+  ShieldAlert,
+  ShieldCheck,
+  Smartphone,
+  Store,
+  Ticket,
+  Trash2,
+  UserPen,
+  Users,
+} from "lucide-react";
 import { AppearancePicker } from "@/components/duleko/AppearancePicker";
-import { InviteFriendsDialog } from "@/components/duleko/profile/InviteFriendsDialog";
+import { InviteFriendsDialog, useInviteShare } from "@/components/duleko/profile/InviteFriendsDialog";
 import { CalendarPicker } from "@/components/duleko/CalendarPicker";
 import { ContactPrivacyRows, OffersWorkRow } from "@/components/duleko/ContactPrivacyRows";
 import { DulekoPagesHub } from "@/components/duleko/DulekoPagesHub";
 import { MobileNumberInput, PinField } from "@/components/duleko/PhonePinFields";
-import { ListGroup, ListRow } from "@/components/duleko/SettingsList";
+import { ListCard, ListRow } from "@/components/duleko/SettingsList";
 import { CONTACT_EMAIL } from "@/components/duleko/site/actions";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -34,6 +59,7 @@ import { OLD_PIN_LENGTH, PIN_LENGTH, authPhone, isNepaliMobile, isWeakPin, pinTo
 import {
   cancelMyPinReset,
   deleteMyAccount,
+  getMyReferral,
   getNotificationPrefs,
   listMyPinResets,
   saveNotificationPrefs,
@@ -42,17 +68,20 @@ import {
 } from "@/lib/queries";
 import { errorMessage } from "@/lib/supabase";
 import type { Lang, NotificationPrefs } from "@/lib/types";
-import { relativeTime } from "@/lib/utils";
+import { formatNumber, relativeTime } from "@/lib/utils";
 
 // The map (Leaflet) loads only when someone opens their work area.
 const WorkAreaPicker = lazy(() =>
   import("@/components/duleko/map/WorkAreaPicker").then((m) => ({ default: m.WorkAreaPicker })),
 );
 
+/** Each column's cards, spaced like Profile's other tabs. */
+const COLUMN = "flex min-w-0 flex-col gap-3 md:gap-4";
+
 /**
- * Settings, grouped the way a phone's own settings are: how Duleko looks
- * and talks to you, who can see and reach you, your account, and help.
- * Two columns once there's room.
+ * Settings as cards, like Profile's other tabs: who you're signed in as,
+ * how Duleko looks and talks to you, then who can see and reach you, the
+ * invite, and help. Two columns once there's room.
  */
 export function SettingsTab({
   onOpenAbout,
@@ -102,19 +131,28 @@ export function SettingsTab({
   return (
     <>
       <PinResetWarning />
-      <div className="grid grid-cols-1 gap-5 @3xl:grid-cols-2 @3xl:items-start">
-        <div className="min-w-0 space-y-5">
-          <ListGroup title={t("settingsPreferences")}>
+      <div className="grid grid-cols-1 gap-3 md:gap-4 @3xl:grid-cols-2 @3xl:items-start">
+        <div className={COLUMN}>
+          <AccountCard
+            pin={myPin.data ?? null}
+            pinKnown={myPin.isSuccess}
+            onChangePin={() => setChangePinOpen(true)}
+            onAddPin={() => setAddPinOpen(true)}
+            onRequestChange={onRequestChange}
+          />
+
+          <ListCard icon={Palette} title={t("settingsLookTitle")}>
             <AppearancePicker />
             <LanguagePicker />
             <CalendarPicker />
-          </ListGroup>
+          </ListCard>
 
-          <ListGroup title={t("notifications")}>
+          <ListCard icon={Bell} title={t("notifications")}>
             {/* A mobile-number account has no email to send to. */}
             {user?.email && (
               <ListRow
                 icon={Mail}
+                boxed
                 title={t("emailAlerts")}
                 hint={t("emailAlertsHint")}
                 trailing={
@@ -130,6 +168,7 @@ export function SettingsTab({
             )}
             <ListRow
               icon={MessageSquare}
+              boxed
               title={t("smsAlerts")}
               hint={t("smsAlertsHint")}
               trailing={
@@ -142,51 +181,36 @@ export function SettingsTab({
                 />
               }
             />
-          </ListGroup>
+          </ListCard>
         </div>
 
-        <div className="min-w-0 space-y-5">
-          <ListGroup title={t("settingsPrivacy")}>
+        <div className={COLUMN}>
+          <ListCard icon={ShieldCheck} title={t("settingsPrivacy")} hint={t("settingsPrivacyHint")}>
             <OffersWorkRow />
             <WorkAreaRow />
             <ContactPrivacyRows />
-          </ListGroup>
+          </ListCard>
 
-          <ListGroup title={t("accountTitle")}>
-            {myPin.data ? (
-              <ListRow
-                icon={KeyRound}
-                title={t("changePin")}
-                hint={t("changePinHint", { phone: myPin.data.phone })}
-                onClick={() => setChangePinOpen(true)}
-              />
-            ) : myPin.isSuccess ? (
-              <ListRow icon={Smartphone} title={t("addPin")} hint={t("addPinHint")} onClick={() => setAddPinOpen(true)} />
-            ) : null}
-            <ListRow icon={UserPen} title={t("changeSettingsRow")} hint={t("changeSettingsHint")} onClick={onRequestChange} />
-            <ListRow icon={Gift} title={t("referralInvite")} hint={t("referralInviteHint")} onClick={() => setInviteOpen(true)} />
-            <ListRow icon={Users} title={t("myFriends")} to="/friends" />
+          <InviteCard onOpen={() => setInviteOpen(true)} />
+
+          <ListCard icon={LifeBuoy} title={t("profileHelpAbout")}>
+            <ListRow icon={Info} boxed title={t("aboutTitle")} hint={t("profileAboutDulekoHint")} onClick={onOpenAbout} />
             <ListRow
-              icon={Eye}
-              title={t("viewPublicProfile")}
-              hint={t("shareProfileHint")}
-              to="/worker/$workerId"
-              params={{ workerId: profile.id }}
+              icon={Mail}
+              boxed
+              title={t("footerContactUs")}
+              hint={CONTACT_EMAIL}
+              href={`mailto:${CONTACT_EMAIL}`}
             />
-          </ListGroup>
+          </ListCard>
 
-          <ListGroup title={t("profileHelpAbout")}>
-            <ListRow icon={Info} title={t("aboutTitle")} hint={t("profileAboutDulekoHint")} onClick={onOpenAbout} />
-            <ListRow icon={Mail} title={t("footerContactUs")} hint={CONTACT_EMAIL} href={`mailto:${CONTACT_EMAIL}`} />
-          </ListGroup>
-
-          <ListGroup>
-            <ListRow icon={LogOut} title={t("signOut")} tone="danger" onClick={() => setSignOutOpen(true)} />
-          </ListGroup>
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-sm">
+            <ListRow icon={LogOut} boxed title={t("signOut")} tone="danger" onClick={() => setSignOutOpen(true)} />
+          </div>
 
           {/* Deliberately quiet, but still here: Play Store policy
               needs in-app deletion to stay discoverable. */}
-          <div className="text-center">
+          <div className="-mt-1 text-center">
             <button
               type="button"
               className="text-xs text-slate-400 underline-offset-2 hover:text-slate-500 hover:underline"
@@ -229,6 +253,163 @@ export function SettingsTab({
   );
 }
 
+/**
+ * Who you're signed in as, every way this account can sign in, and the
+ * account's own changes: the PIN, name and age, the public profile.
+ */
+function AccountCard({
+  pin,
+  pinKnown,
+  onChangePin,
+  onAddPin,
+  onRequestChange,
+}: {
+  pin: MyPin | null;
+  /** The PIN lookup answered (so "no PIN" is known, not a guess). */
+  pinKnown: boolean;
+  onChangePin: () => void;
+  onAddPin: () => void;
+  onRequestChange: () => void;
+}) {
+  const { t } = useI18n();
+  const { user, profile } = useSession();
+  if (!user || !profile) return null;
+
+  const providers = new Set([
+    ...(user.identities?.map((i) => i.provider) ?? []),
+    ...((user.app_metadata?.providers as string[] | undefined) ?? []),
+    user.app_metadata?.provider,
+  ]);
+  const mobile = signInMobile(user);
+  const phone = pin?.phone ?? mobile;
+  const ways: { key: string; label: string; icon: React.ReactNode }[] = [];
+  if (user.email && !mobile && providers.has("email"))
+    ways.push({ key: "email", label: t("settingsWayEmail"), icon: <Mail className="h-3 w-3" aria-hidden /> });
+  if (providers.has("google"))
+    ways.push({ key: "google", label: t("settingsWayGoogle"), icon: <span className="text-[10px] font-bold leading-none">G</span> });
+  if (phone) ways.push({ key: "pin", label: t("settingsWayPin"), icon: <Smartphone className="h-3 w-3" aria-hidden /> });
+
+  return (
+    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-sm">
+      <div className="flex items-start gap-3 p-3.5">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-500">
+          <CircleUserRound className="h-5 w-5" aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{t("settingsSignedInAs")}</p>
+          <p className="truncate text-sm font-semibold text-slate-900 sm:text-base">{user.email ?? phone ?? profile.full_name}</p>
+          {ways.length > 0 && (
+            <ul className="mt-2 flex flex-wrap gap-1.5" aria-label={t("accountTitle")}>
+              {ways.map((w) => (
+                <li
+                  key={w.key}
+                  className="inline-flex h-6 items-center gap-1.5 rounded-full bg-slate-100 px-2 text-[11px] font-medium text-slate-700"
+                >
+                  {w.icon}
+                  {w.label}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+      <div className="divide-y divide-slate-100 border-t border-slate-100">
+        {pin ? (
+          <ListRow
+            icon={KeyRound}
+            boxed
+            title={t("changePin")}
+            hint={t("changePinHint", { phone: pin.phone })}
+            onClick={onChangePin}
+          />
+        ) : pinKnown ? (
+          <ListRow icon={Smartphone} boxed title={t("addPin")} hint={t("addPinHint")} onClick={onAddPin} />
+        ) : null}
+        <ListRow icon={UserPen} boxed title={t("changeSettingsRow")} hint={t("changeSettingsHint")} onClick={onRequestChange} />
+        <ListRow
+          icon={Eye}
+          boxed
+          title={t("viewPublicProfile")}
+          hint={t("shareProfileHint")}
+          to="/worker/$workerId"
+          params={{ workerId: profile.id }}
+        />
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Invite friends, out in the open: my code to copy, the share button, how
+ * many joined with it - and my friends, the people already here.
+ */
+function InviteCard({ onOpen }: { onOpen: () => void }) {
+  const { t, lang } = useI18n();
+  const referral = useQuery({ queryKey: ["my-referral"], queryFn: getMyReferral });
+  const code = referral.data?.code ?? null;
+  const { copyCode, shareInvite } = useInviteShare(code);
+  const joined = referral.data?.joined ?? 0;
+
+  return (
+    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-sm">
+      <div className="p-3.5">
+        <div className="flex items-start gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-500">
+            <Gift className="h-5 w-5" aria-hidden />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h3 className="text-sm font-semibold text-slate-900">{t("referralInvite")}</h3>
+            <p className="mt-0.5 text-xs leading-snug text-slate-600">{t("referralInviteHint")}</p>
+          </div>
+        </div>
+
+        {referral.isError ? (
+          <Button variant="outline" className="mt-3 w-full" onClick={onOpen}>
+            <Gift className="h-4 w-4" aria-hidden />
+            {t("referralInvite")}
+          </Button>
+        ) : (
+          <>
+            <div className="mt-3 flex items-stretch gap-2">
+              <button
+                type="button"
+                onClick={copyCode}
+                disabled={!code}
+                aria-label={`${t("referralCopy")}${code ? `: ${code}` : ""}`}
+                title={t("referralCopy")}
+                className="flex h-10 min-w-0 flex-1 items-center justify-between gap-2 rounded-xl border border-dashed border-slate-300 bg-surface px-3 transition-colors hover:border-slate-400 hover:bg-slate-50"
+              >
+                {code ? (
+                  <span className="truncate font-mono text-base font-bold tracking-[0.2em] text-slate-900">{code}</span>
+                ) : (
+                  <span className="skeleton h-5 w-24 rounded" aria-hidden />
+                )}
+                <Copy className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
+              </button>
+              <Button variant="outline" onClick={shareInvite} disabled={!code} className="shrink-0">
+                <Share2 className="h-4 w-4" aria-hidden />
+                {t("referralShare")}
+              </Button>
+            </div>
+            {referral.data && (
+              <p className="mt-2 text-xs text-slate-500">
+                {joined > 0 ? t("referralJoined", { count: formatNumber(joined, lang) }) : t("referralJoinedNone")}
+              </p>
+            )}
+          </>
+        )}
+      </div>
+      <div className="divide-y divide-slate-100 border-t border-slate-100">
+        {/* A new member's first week: the code they were given, if they skipped it. */}
+        {referral.data?.can_enter && (
+          <ListRow icon={Ticket} boxed title={t("referralEnterTitle")} hint={t("referralEnterHint")} onClick={onOpen} />
+        )}
+        <ListRow icon={Users} boxed title={t("myFriends")} to="/friends" />
+      </div>
+    </section>
+  );
+}
+
 function useMyPin() {
   const { user } = useSession();
   return useQuery({ queryKey: ["my-pin", user?.id], queryFn: getMyPin, enabled: Boolean(user) });
@@ -253,7 +434,7 @@ function PinResetWarning() {
 
   if (!open.data?.length) return null;
   return (
-    <div className="mb-5 space-y-2">
+    <div className="mb-3 space-y-2 md:mb-4">
       {open.data.map((r) => (
         <div
           key={r.id}
@@ -662,6 +843,7 @@ function LanguagePicker() {
   return (
     <ListRow
       icon={Languages}
+      boxed
       title={t("language")}
       trailing={
         <Segmented
@@ -692,6 +874,7 @@ function WorkAreaRow() {
     <>
       <ListRow
         icon={location?.is_shop ? Store : MapPin}
+        boxed
         title={t("workAreaTitle")}
         hint={
           !location

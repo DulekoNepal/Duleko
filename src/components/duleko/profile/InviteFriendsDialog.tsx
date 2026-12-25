@@ -58,26 +58,7 @@ export function InviteFriendsDialog({ open, onClose }: { open: boolean; onClose:
     apply.mutate(value);
   }
 
-  async function copyCode() {
-    if (!code) return;
-    const result = await copyLink(code);
-    toast(result === "copied" ? t("referralCopied") : t("copyFailed"), result === "copied" ? "success" : "error");
-  }
-
-  async function shareInvite() {
-    if (!code) return;
-    const url = referralLink(code);
-    const text = t("referralShareText", { code });
-    try {
-      await Share.share({ title: t("referralInvite"), text, url });
-      return;
-    } catch (err) {
-      if (err instanceof Error && err.name === "AbortError") return;
-    }
-    // No share sheet (most computers): copy the message and the link instead.
-    const result = await copyLink(`${text}\n${url}`);
-    toast(result === "copied" ? t("referralCopied") : t("copyFailed"), result === "copied" ? "success" : "error");
-  }
+  const { copyCode, shareInvite } = useInviteShare(code);
 
   const joined = referral.data?.joined ?? 0;
 
@@ -148,4 +129,33 @@ export function InviteFriendsDialog({ open, onClose }: { open: boolean; onClose:
       )}
     </Dialog>
   );
+}
+
+/** Copy my code, or send the invite through the phone's share sheet. */
+export function useInviteShare(code: string | null) {
+  const { t } = useI18n();
+  const { toast } = useToast();
+
+  async function copyCode() {
+    if (!code) return;
+    const result = await copyLink(code);
+    toast(result === "copied" ? t("referralCopied") : t("copyFailed"), result === "copied" ? "success" : "error");
+  }
+
+  async function shareInvite() {
+    if (!code) return;
+    const url = referralLink(code);
+    const text = t("referralShareText", { code });
+    try {
+      await Share.share({ title: t("referralInvite"), text, url });
+      return;
+    } catch (err) {
+      if (err instanceof Error && err.name === "AbortError") return;
+    }
+    // No share sheet (most computers): copy the message and the link instead.
+    const result = await copyLink(`${text}\n${url}`);
+    toast(result === "copied" ? t("referralCopied") : t("copyFailed"), result === "copied" ? "success" : "error");
+  }
+
+  return { copyCode, shareInvite };
 }

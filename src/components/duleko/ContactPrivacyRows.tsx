@@ -112,6 +112,7 @@ export function ContactPrivacyRows() {
       <div>
         <ListRow
           icon={Phone}
+          boxed
           title={t("callSettingTitle")}
           hint={t(currentLabel)}
           onClick={() => setOpen((v) => !v)}
@@ -124,7 +125,7 @@ export function ContactPrivacyRows() {
           }
         />
         {open && (
-          <div role="radiogroup" aria-label={t("callSettingTitle")} className="pb-1.5 pl-9 pr-2">
+          <div role="radiogroup" aria-label={t("callSettingTitle")} className="pb-2 pl-[3.25rem] pr-2">
             {OPTIONS.map(({ value, label, hint }) => {
               const selected = current === value;
               return (
@@ -154,6 +155,7 @@ export function ContactPrivacyRows() {
       </div>
       <ListRow
         icon={MessageSquare}
+        boxed
         title={t("chatSettingTitle")}
         hint={t("chatEveryoneHint")}
         trailing={<span className="shrink-0 text-sm text-slate-500">{t("chatEveryone")}</span>}
@@ -187,6 +189,7 @@ export function OffersWorkRow() {
   return (
     <ListRow
       icon={Briefcase}
+      boxed
       title={t("offersWorkTitle")}
       hint={t(checked ? "offersWorkOnHint" : "offersWorkOffHint")}
       trailing={

@@ -46,6 +46,43 @@ export function ListGroup({
   );
 }
 
+/**
+ * A settings card with its heading inside, like Profile's other cards: a
+ * small green icon, the title, an optional line under it, then the rows.
+ */
+export function ListCard({
+  icon: Icon,
+  title,
+  hint,
+  action,
+  children,
+  className,
+}: {
+  icon: LucideIcon;
+  title: string;
+  hint?: React.ReactNode;
+  /** Beside the heading - a count, a small link. */
+  action?: React.ReactNode;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <section className={cn("overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-sm", className)}>
+      <div className="flex items-center gap-2.5 px-3.5 pb-1 pt-3.5">
+        <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-brand-50 text-brand-700">
+          <Icon className="h-3.5 w-3.5" aria-hidden />
+        </span>
+        <span className="min-w-0 flex-1">
+          <h3 className="truncate text-sm font-semibold text-slate-900">{title}</h3>
+          {hint && <p className="text-[11px] leading-snug text-slate-500 sm:text-xs">{hint}</p>}
+        </span>
+        {action}
+      </div>
+      <div className="divide-y divide-slate-100">{children}</div>
+    </section>
+  );
+}
+
 type RowTarget =
   | { to: React.ComponentProps<typeof Link>["to"]; params?: Record<string, string>; hash?: string }
   | { href: string; external?: boolean }
@@ -64,6 +101,7 @@ export function ListRow({
   hint,
   trailing,
   tone = "default",
+  boxed,
   disabled,
   expanded,
   ...target
@@ -73,6 +111,8 @@ export function ListRow({
   hint?: React.ReactNode;
   trailing?: React.ReactNode;
   tone?: "default" | "danger";
+  /** Puts the icon in a small grey square - the rows in a ListCard. */
+  boxed?: boolean;
   disabled?: boolean;
   /** For a row that opens something beneath it. */
   expanded?: boolean;
@@ -82,7 +122,18 @@ export function ListRow({
 
   const body = (
     <>
-      <Icon className={cn("h-4 w-4 shrink-0", danger ? "text-red-500" : "text-slate-400")} aria-hidden />
+      {boxed ? (
+        <span
+          className={cn(
+            "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg",
+            danger ? "bg-red-50 text-red-600" : "bg-slate-100 text-slate-500",
+          )}
+        >
+          <Icon className="h-4 w-4" aria-hidden />
+        </span>
+      ) : (
+        <Icon className={cn("h-4 w-4 shrink-0", danger ? "text-red-500" : "text-slate-400")} aria-hidden />
+      )}
       <span className="min-w-0 flex-1">
         <span className={cn("block text-sm font-medium", danger ? "text-red-600" : "text-slate-900")}>
           {title}

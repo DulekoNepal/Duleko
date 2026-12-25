@@ -32,6 +32,16 @@ export const profileStrings = {
   staffToolModerationHint: ["Reports, suspensions and post moderation", "उजुरी, निलम्बन र पोस्ट व्यवस्थापन"],
   staffToolActivityHint: ["Every number, with the records behind it", "सबै अङ्क, तिनका विवरणसहित"],
   staffToolNoticesHint: ["Post a notice for every member", "सबै सदस्यका लागि सूचना राख्नुहोस्"],
+  staffHello: ["Namaste, {name}", "नमस्ते, {name}"],
+  staffWaitingLabel: ["waiting on staff", "स्टाफको काम बाँकी"],
+  staffAllClearHint: ["Nothing is waiting on staff right now.", "अहिले स्टाफले गर्नुपर्ने केही बाँकी छैन।"],
+  staffQueuePinsHint: ["Forgotten PINs to approve or reject", "स्वीकृत वा अस्वीकृत गर्नुपर्ने बिर्सिएका पिन"],
+  staffQueueInvestorsHint: ["New interest to answer by email", "इमेलबाट जवाफ दिनुपर्ने नयाँ चासो"],
+  staffDealsWaitingOnly: ["{count} deals waiting for the worker", "{count} सम्झौता कामदारको जवाफ पर्खँदै"],
+  staffDealsWaitingOne: ["1 deal waiting for the worker", "१ सम्झौता कामदारको जवाफ पर्खँदै"],
+  staffGroupMembers: ["Members", "सदस्य"],
+  staffGroupMoney: ["Money & deals", "पैसा र सम्झौता"],
+  staffGroupDuleko: ["Across Duleko", "डुलेकोभरि"],
 
   // ---- overview --------------------------------------------------------
   profileFinishTitle: ["Finish your profile", "आफ्नो प्रोफाइल पूरा गर्नुहोस्"],
@@ -94,6 +104,13 @@ export const profileStrings = {
 
   // ---- settings --------------------------------------------------------
   profileHelpAbout: ["Help & about", "सहायता र जानकारी"],
+  settingsLookTitle: ["Look & language", "स्वरूप र भाषा"],
+  settingsToday: ["Today is {date}", "आज {date}"],
+  settingsSignedInAs: ["Signed in as", "लगइन भएको खाता"],
+  settingsWayEmail: ["Email + password", "इमेल + पासवर्ड"],
+  settingsWayGoogle: ["Google", "गुगल"],
+  settingsWayPin: ["Mobile + PIN", "मोबाइल + पिन"],
+  settingsPrivacyHint: ["Who sees you, and who can reach you", "तपाईंलाई कसले देख्छ र कसले सम्पर्क गर्न सक्छ"],
   profileAboutDulekoHint: [
     "Our story, safety, privacy and terms.",
     "हाम्रो कथा, सुरक्षा, गोपनीयता र सर्तहरू।",
