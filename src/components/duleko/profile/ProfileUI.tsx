@@ -60,36 +60,27 @@ export function HeroCard({ lifted = false, children }: { lifted?: boolean; child
 /**
  * The cover: photos of the five famous places nearest the person's district,
  * a minute each and lit for the time of day (Duleko's own drawing until they
- * set a district - see DulekoCover), showing how far Duleko has checked them
- * and their skills.
- * Its badge pill and skills open whatever `onBadge` and `onSkill` lead to.
+ * set a district - see DulekoCover). Just the picture and its time: the
+ * badge level and the top skill or role sit under the name (HeroIdentity).
+ * On the drawing, the tools along the path open whatever `onSkill` leads to.
  */
 export function HeroCover({
   person,
   skills,
-  onBadge,
   onSkill,
 }: {
-  person: Pick<
-    Profile,
-    "id" | "district" | "is_verified" | "verified_skill_ids" | "staff_role" | "staff_title_en" | "staff_title_ne"
-  >;
-  /** Their skills in profile order - the cover follows them (see DulekoCover). */
+  person: Pick<Profile, "id" | "district" | "is_verified" | "verified_skill_ids" | "staff_role">;
+  /** Their skills in profile order - the drawing follows them (see DulekoCover). */
   skills: Skill[];
-  onBadge?: () => void;
   onSkill?: (skillId: string) => void;
 }) {
-  const { lang } = useI18n();
-  const tier = verificationTier(person);
-  const role = lang === "ne" ? (person.staff_title_ne ?? person.staff_title_en) : person.staff_title_en;
   return (
     <DulekoCover
-      tier={tier}
+      bare
+      tier={verificationTier(person)}
       skills={skills}
       verifiedSkillIds={person.verified_skill_ids}
-      roleTitle={role}
       places={coverPlacesFor(person.district, person.id)}
-      onBadge={onBadge}
       onSkill={onSkill}
       className="h-28 sm:rounded-t-3xl @md:h-36 @2xl:h-44 @4xl:h-52"
     />
@@ -145,18 +136,49 @@ export function HeroTopRow({
   );
 }
 
-/** Name and badge, headline, then where they are and when they joined. */
+/** Text that is a link only when there is somewhere to go. */
+function LineLink({ onClick, className, children }: { onClick?: () => void; className?: string; children: React.ReactNode }) {
+  if (!onClick) return <span className={cn("min-w-0", className)}>{children}</span>;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "min-w-0 rounded-sm text-left underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600",
+        className,
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+/**
+ * Name, badge and plan; then what they do and how far Duleko has checked
+ * them ("Electrician · Fully verified", or "Tech Lead · Duleko staff");
+ * the headline; then where they are and when they joined. The skill and
+ * the check level are shortcuts when `onSkill` / `onBadge` are given.
+ */
 export function HeroIdentity({
   person,
   plan,
+  skills = [],
+  onBadge,
+  onSkill,
 }: {
   /** Their paid plan, shown as a badge after the name (9000). */
   plan?: PlanId | null;
+  /** Their skills in profile order: the first checked one (else the first) is named. */
+  skills?: Skill[];
+  onBadge?: () => void;
+  onSkill?: (skillId: string) => void;
   person: Pick<
     Profile,
     | "full_name"
     | "bio"
     | "staff_role"
+    | "staff_title_en"
+    | "staff_title_ne"
     | "is_verified"
     | "verified_skill_ids"
     | "created_at"
@@ -169,6 +191,18 @@ export function HeroIdentity({
 }) {
   const { t, lang } = useI18n();
   const place = locationShort(person, lang);
+  const tier = verificationTier(person);
+  const staff = tier === "staff";
+  const top = skills.find((s) => person.verified_skill_ids.includes(s.id)) ?? skills[0] ?? null;
+  const role = lang === "ne" ? (person.staff_title_ne ?? person.staff_title_en) : person.staff_title_en;
+  const lead = staff ? role : top ? skillName(top, lang) : null;
+  const level = staff
+    ? t("coverDulekoTeam")
+    : tier === "full"
+      ? t("fullyVerifiedLabel")
+      : tier === "half"
+        ? t("halfVerifiedLabel")
+        : t("coverNotVerified");
   return (
     <div className="mt-3">
       {/* Wraps rather than truncates - a name is never cut short. */}
@@ -182,7 +216,25 @@ export function HeroIdentity({
         />
         <PlanBadge plan={plan} className="text-[11px]" />
       </h2>
-      {person.bio && <p className="mt-1 text-[15px] leading-snug text-slate-700">{person.bio}</p>}
+      <p className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 text-sm leading-5">
+        {lead && (
+          <>
+            <LineLink
+              onClick={!staff && top && onSkill ? () => onSkill(top.id) : undefined}
+              className="font-semibold text-slate-800"
+            >
+              {lead}
+            </LineLink>
+            <span className="text-slate-300" aria-hidden>
+              ·
+            </span>
+          </>
+        )}
+        <LineLink onClick={staff ? undefined : onBadge} className="text-slate-500">
+          {level}
+        </LineLink>
+      </p>
+      {person.bio && <p className="mt-2 text-[15px] leading-snug text-slate-700">{person.bio}</p>}
       <ul className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-slate-500">
         <li className="inline-flex min-w-0 items-center gap-1.5">
           <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden />
@@ -204,23 +256,23 @@ export interface StatItem {
   onClick?: () => void;
 }
 
-/** The four numbers - each one a shortcut to where it comes from. */
+/** The four numbers - each one a shortcut to where it comes from. Plain, no boxes. */
 export function StatStrip({ items }: { items: StatItem[] }) {
   return (
-    <ul className="grid grid-cols-4 divide-x divide-slate-200 rounded-2xl border border-slate-200 bg-slate-50/70">
+    <ul className="grid grid-cols-4 divide-x divide-slate-100 px-2 py-1 @2xl:px-4">
       {items.map(({ label, value, star, onClick }) => (
-        <li key={label} className="min-w-0">
+        <li key={label} className="min-w-0 p-1">
           <button
             type="button"
             onClick={onClick}
             disabled={!onClick}
-            className="flex h-full w-full flex-col items-center justify-center px-1 py-2.5 transition-colors enabled:hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 [li:first-child>&]:rounded-l-2xl [li:last-child>&]:rounded-r-2xl"
+            className="flex h-full w-full flex-col items-center justify-center rounded-xl px-1 py-2 transition-colors enabled:hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
           >
-            <span className="flex items-center gap-1 text-base font-bold tabular-nums leading-tight text-slate-900">
+            <span className="flex items-center gap-1 text-lg font-semibold tabular-nums leading-tight text-slate-900">
               {star && <Star className="h-3.5 w-3.5 fill-sun-400 text-sun-400" aria-hidden />}
               {value}
             </span>
-            <span className="mt-0.5 max-w-full truncate text-[11px] font-medium text-slate-500">{label}</span>
+            <span className="mt-0.5 max-w-full truncate text-xs text-slate-500">{label}</span>
           </button>
         </li>
       ))}
@@ -228,7 +280,10 @@ export function StatStrip({ items }: { items: StatItem[] }) {
   );
 }
 
-/** Taking work or not: green with a live dot when on. `children` sits on the right (your own switch). */
+/**
+ * Taking work or not, as a plain row: a small green dot when on, grey when
+ * off. `children` sits on the right (your own switch).
+ */
 export function StatusStrip({
   on,
   title,
@@ -241,28 +296,33 @@ export function StatusStrip({
   children?: React.ReactNode;
 }) {
   return (
-    <div
-      className={cn(
-        "flex items-center gap-3 rounded-2xl px-3.5 py-2.5 ring-1 ring-inset transition-colors duration-300",
-        on ? "bg-brand-50 ring-brand-200" : "bg-slate-50 ring-slate-200",
-      )}
-    >
-      <span className="relative flex h-2.5 w-2.5 shrink-0" aria-hidden>
-        {on && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand-500 opacity-60" />}
-        <span className={cn("relative inline-flex h-2.5 w-2.5 rounded-full", on ? "bg-brand-500" : "bg-slate-400")} />
-      </span>
+    <div className="flex items-center gap-3 px-4 py-3 @2xl:px-6">
       <div className="min-w-0 flex-1">
-        <p className={cn("text-sm font-semibold", on ? "text-brand-900" : "text-slate-800")}>{title}</p>
-        <p className="mt-0.5 text-xs leading-snug text-slate-500">{hint}</p>
+        <p className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+          <span
+            className={cn("h-2 w-2 shrink-0 rounded-full transition-colors", on ? "bg-brand-500" : "bg-slate-300")}
+            aria-hidden
+          />
+          {title}
+        </p>
+        <p className="mt-0.5 pl-4 text-xs leading-snug text-slate-500">{hint}</p>
       </div>
       {children}
     </div>
   );
 }
 
-/** Numbers beside the status from @3xl, stacked on a phone. */
+/**
+ * The numbers and the status as bands across the whole card, split by thin
+ * lines: stacked on a phone, side by side from @3xl. Last in the card, it
+ * runs to the bottom edge; with something after it, a line closes it.
+ */
 export function HeroSummary({ children }: { children: React.ReactNode }) {
-  return <div className="mt-4 grid grid-cols-1 gap-2.5 @3xl:grid-cols-2">{children}</div>;
+  return (
+    <div className="-mx-4 mt-4 grid grid-cols-1 divide-y divide-slate-100 border-t border-slate-100 last:-mb-4 [&:not(:last-child)]:border-b @2xl:-mx-6 @2xl:last:-mb-5 @3xl:grid-cols-2 @3xl:items-center @3xl:divide-x @3xl:divide-y-0">
+      {children}
+    </div>
+  );
 }
 
 // ---------------------------------------------------------------------

@@ -1521,6 +1521,7 @@ export function DulekoCover({
   roleTitle,
   places = [],
   at,
+  bare = false,
   onBadge,
   onSkill,
   className,
@@ -1546,6 +1547,11 @@ export function DulekoCover({
   places?: CoverPlace[];
   /** A fixed moment to show instead of the clock (for previews). */
   at?: Date;
+  /**
+   * Just the picture and its time: no badge pill and no skill or role
+   * medal. The profile header shows those under the name instead.
+   */
+  bare?: boolean;
   /** Makes the badge pill a button (not on staff covers). */
   onBadge?: () => void;
   /** Makes the top skill, the ticked icons and the tools on the path buttons (not on staff covers). */
@@ -1649,35 +1655,37 @@ export function DulekoCover({
       </div>
 
       {/* The same seal as the name badge: hollow green, hollow orange, solid for staff. */}
-      <Tap
-        onClick={badgeTap}
-        className="absolute right-2 top-2 inline-flex items-center gap-0.5 rounded-full bg-black/35 py-px pl-0.5 pr-1.5 text-[7px] font-semibold text-white ring-1 ring-white/15 backdrop-blur @md:right-3 @md:top-2.5 @md:gap-1 @md:py-0.5 @md:pl-1 @md:pr-2 @md:text-[9px] @2xl:right-4 @2xl:top-3.5 @2xl:text-[10px]"
-      >
-        {tier === "none" ? (
-          <span className="mx-0.5 h-1 w-1 rounded-full bg-white/50" aria-hidden />
-        ) : (
-          <svg viewBox="0 0 24 24" className="h-2 w-2 @md:h-3 @md:w-3" aria-hidden>
-            <path
-              d={SEAL_PATH}
-              fill={staff ? ink.line : "none"}
-              stroke={ink.line}
-              strokeWidth="2.5"
-              strokeLinejoin="round"
-            />
-            <path
-              d={CHECK_PATH}
-              fill="none"
-              stroke={staff ? "#052e16" : ink.line}
-              strokeWidth="2.75"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        )}
-        {pill}
-      </Tap>
+      {!bare && (
+        <Tap
+          onClick={badgeTap}
+          className="absolute right-2 top-2 inline-flex items-center gap-0.5 rounded-full bg-black/35 py-px pl-0.5 pr-1.5 text-[7px] font-semibold text-white ring-1 ring-white/15 backdrop-blur @md:right-3 @md:top-2.5 @md:gap-1 @md:py-0.5 @md:pl-1 @md:pr-2 @md:text-[9px] @2xl:right-4 @2xl:top-3.5 @2xl:text-[10px]"
+        >
+          {tier === "none" ? (
+            <span className="mx-0.5 h-1 w-1 rounded-full bg-white/50" aria-hidden />
+          ) : (
+            <svg viewBox="0 0 24 24" className="h-2 w-2 @md:h-3 @md:w-3" aria-hidden>
+              <path
+                d={SEAL_PATH}
+                fill={staff ? ink.line : "none"}
+                stroke={ink.line}
+                strokeWidth="2.5"
+                strokeLinejoin="round"
+              />
+              <path
+                d={CHECK_PATH}
+                fill="none"
+                stroke={staff ? "#052e16" : ink.line}
+                strokeWidth="2.75"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          )}
+          {pill}
+        </Tap>
+      )}
 
-      {caption && (
+      {!bare && caption && (
         <div className="absolute bottom-2.5 right-2 flex items-center gap-1 @md:bottom-3 @md:right-3 @md:gap-2 @2xl:bottom-4 @2xl:right-4">
           <div className="flex max-w-24 flex-col items-end text-right text-white [text-shadow:0_1px_6px_rgb(0_0_0/0.6)] @md:max-w-32 @2xl:max-w-40">
             <Tap onClick={openTop} label={openLabel} className="block max-w-full rounded text-right">

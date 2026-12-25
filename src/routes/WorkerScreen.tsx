@@ -382,6 +382,12 @@ export function WorkerScreen() {
     };
   }
 
+  // A skill opens their Skills and badge page at it, read-only; your own, yours.
+  function openSkill(skill: string) {
+    if (isMe) navigate({ to: "/skills", search: { skill } });
+    else navigate({ to: "/worker/$workerId/skills", params: { workerId: handle }, search: { skill } });
+  }
+
   const openChat = () => withAuth(() => navigate({ to: "/chat/$otherId", params: { otherId: w.id } }));
   const openRequest = () => withAuth(() => setRequestOpen(true));
 
@@ -457,19 +463,7 @@ export function WorkerScreen() {
             came here to do in place of the editing controls.
             ============================================================== */}
         <HeroCard lifted={menuOpen}>
-          {/* Their badge and skills open their Skills and badge page, read-only; your own, yours. */}
-          <HeroCover
-            person={w}
-            skills={skillList}
-            onBadge={() =>
-              isMe ? navigate({ to: "/verify" }) : navigate({ to: "/worker/$workerId/skills", params: { workerId: handle } })
-            }
-            onSkill={(skill) =>
-              isMe
-                ? navigate({ to: "/skills", search: { skill } })
-                : navigate({ to: "/worker/$workerId/skills", params: { workerId: handle }, search: { skill } })
-            }
-          />
+          <HeroCover person={w} skills={skillList} onSkill={openSkill} />
           <HeroBody>
             <HeroTopRow
               name={w.full_name}
@@ -559,7 +553,16 @@ export function WorkerScreen() {
               }
             />
 
-            <HeroIdentity person={w} plan={plan.data} />
+            {/* Their level and skill open their Skills and badge page, read-only; your own, yours. */}
+            <HeroIdentity
+              person={w}
+              plan={plan.data}
+              skills={skillList}
+              onBadge={() =>
+                isMe ? navigate({ to: "/verify" }) : navigate({ to: "/worker/$workerId/skills", params: { workerId: handle } })
+              }
+              onSkill={openSkill}
+            />
 
             <HeroSummary>
               <StatStrip

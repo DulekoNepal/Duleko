@@ -105,9 +105,10 @@ export function PhotoPicker({
 export type StatTarget = "reviews" | "skills" | "calendar";
 
 /**
- * Who you are at a glance, the way others meet you: cover, photo, name and
- * headline, then the four numbers and the one switch you use every day -
- * whether you're taking work. Edge to edge on a phone, a card from sm up.
+ * Who you are at a glance, the way others meet you: cover, photo, name,
+ * what you do and headline, then the four numbers and the one switch you
+ * use every day - whether you're taking work. Edge to edge on a phone, a
+ * card from sm up.
  */
 export function ProfileHero({
   avatar,
@@ -175,6 +176,10 @@ export function ProfileHero({
   const available = toggleAvailable.isPending ? Boolean(toggleAvailable.variables) : profile.is_available;
   const rated = profile.rating_count > 0;
 
+  function openSkill(skill: string) {
+    navigate({ to: "/skills", search: { skill } });
+  }
+
   function menuAction(action: () => void) {
     return () => {
       setMenuOpen(false);
@@ -196,13 +201,7 @@ export function ProfileHero({
 
   return (
     <HeroCard lifted={menuOpen}>
-      {/* Your badge opens Get verified; your skills, your Skills and badge page. */}
-      <HeroCover
-        person={profile}
-        skills={skills.data ?? []}
-        onBadge={() => navigate({ to: "/verify" })}
-        onSkill={(skill) => navigate({ to: "/skills", search: { skill } })}
-      />
+      <HeroCover person={profile} skills={skills.data ?? []} onSkill={openSkill} />
 
       <HeroBody>
         <HeroTopRow
@@ -211,7 +210,7 @@ export function ProfileHero({
           badge={
             <PhotoPicker
               upload={avatar}
-              className="absolute bottom-0.5 right-0.5 inline-flex h-8 w-8 items-center justify-center rounded-full bg-brand-700 text-white shadow ring-2 ring-surface transition-colors hover:bg-brand-800 focus-within:ring-brand-300"
+              className="absolute bottom-0.5 right-0.5 inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-surface text-slate-600 shadow-sm transition-colors hover:bg-slate-50 hover:text-slate-900 focus-within:ring-2 focus-within:ring-brand-600"
             >
               <Camera className="h-3.5 w-3.5" aria-hidden />
               <span className="sr-only">{t("changePhoto")}</span>
@@ -261,7 +260,14 @@ export function ProfileHero({
           }
         />
 
-        <HeroIdentity person={profile} plan={plan.data?.plan} />
+        {/* Your level opens Get verified; your skill, your Skills and badge page. */}
+        <HeroIdentity
+          person={profile}
+          plan={plan.data?.plan}
+          skills={skills.data ?? []}
+          onBadge={() => navigate({ to: "/verify" })}
+          onSkill={openSkill}
+        />
 
         <HeroSummary>
           <StatStrip items={stats} />
